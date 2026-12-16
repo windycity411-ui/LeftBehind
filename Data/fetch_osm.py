@@ -4,6 +4,7 @@ Run with normal Python, outside Unreal. No third-party packages required.
 import argparse
 import json
 import math
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -45,6 +46,32 @@ def download(query, endpoints=ENDPOINTS, opener=urlopen):
             print("Server failed: "+str(exc))
     raise RuntimeError("All Overpass servers failed: "+"; ".join(errors))
 
+def official_map(bbox, opener=urlopen):
+    south,west,north,east=bbox.split(",")
+    endpoint="https://api.openstreetmap.org/api/0.6/map"
+    url=endpoint+"?"+urlencode({"bbox":",".join((west,south,east,north))})
+    req=Request(url,headers={"User-Agent":"LeftBehind-MapPrototype/0.2"})
+    with opener(req,timeout=120) as response:
+        raw=response.read(50_000_001)
+    if len(raw)>50_000_000:
+        raise ValueError("Official API response exceeds size limit")
+    root=ET.fromstring(raw)
+    if root.tag!="osm":
+        raise ValueError("Unexpected XML root")
+    nodes={n.attrib["id"]:{"lat":float(n.attrib["lat"]),"lon":float(n.attrib["lon"])} for n in root.findall("node")}
+    elements=[]
+    for w in root.findall("way"):
+        tags={t.attrib["k"]:t.attrib["v"] for t in w.findall("tag")}
+        if not ("building" in tags or "highway" in tags):
+            continue
+        refs=[n.attrib["ref"] for n in w.findall("nd")]
+        if not refs or any(ref not in nodes for ref in refs):
+            continue
+        elements.append({"type":"way","id":int(w.attrib["id"]),"tags":tags,"geometry":[nodes[ref] for ref in refs]})
+    if not elements:
+        raise ValueError("No usable ways in official API response")
+    return {"elements":elements},endpoint
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--lat", type=float, required=True)
@@ -56,7 +83,13 @@ def main():
         p.error("Output already exists; choose a new path")
     bbox = ",".join(f"{v:.8f}" for v in bounds(a.lat,a.lon,a.size_m))
     query = f'[out:json][timeout:90];(way["highway"]({bbox});way["building"]({bbox});relation["building"]({bbox}););out geom;'
-    data, endpoint = download(query)
+    try:
+        data, endpoint = download(query)
+    except RuntimeError as exc:
+        if a.size_m>1000:
+            raise RuntimeError("Official API fallback limited to 1 km square") from exc
+        print("Trying official OSM map API")
+        data, endpoint = official_map(bbox)
     result = {"origin":{"lat":a.lat,"lon":a.lon},"size_m":a.size_m,
               "bbox":bbox,"source_endpoint":endpoint,"attribution":"© OpenStreetMap contributors",
               "license":"https://www.openstreetmap.org/copyright","osm":data}
