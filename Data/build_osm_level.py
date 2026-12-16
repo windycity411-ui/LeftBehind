@@ -21,7 +21,7 @@ def number(value, default):
     except (ValueError, TypeError):
         return default
 
-def build(source, regenerate=False):
+def build(source, regenerate=False, landmark_way_id=None):
     data = json.loads(Path(source).read_text(encoding="utf-8-sig"))
     origin = data["origin"]
     size = float(data["size_m"])
@@ -35,6 +35,8 @@ def build(source, regenerate=False):
         return any(n in ("어반센터프라자","어반센터플라자","urbancenterplaza") for n in names) or (
             tags.get("addr:housenumber") == "55" and "상리2길" in tags.get("addr:street","").replace(" ",""))
     candidates=[e["id"] for e in data["osm"]["elements"] if e["type"]=="way" and e.get("tags",{}).get("building") not in (None,"no") and landmark(e.get("tags",{}))]
+    if landmark_way_id is not None:
+        candidates=[e["id"] for e in data["osm"]["elements"] if e["type"]=="way" and e["id"]==landmark_way_id and e.get("tags",{}).get("building") not in (None,"no")]
     if len(candidates)!=1:
         raise ValueError("Urban Center Plaza footprint not uniquely identified; verify OSM tags before building")
     landmark_id=candidates[0]
@@ -127,7 +129,7 @@ def build(source, regenerate=False):
         for plan in plans:
             block(*plan)
         # Tagged lighting participates in the same rollback/rebuild lifecycle.
-        sun=mark(sub.spawn_actor_from_class(unreal.DirectionalLight,unreal.Vector(0,0,1000),unreal.Rotator(0,-45,-35)),"Sun")
+        sun=mark(sub.spawn_actor_from_class(unreal.DirectionalLight,unreal.Vector(0,0,1000),unreal.Rotator(roll=0,pitch=-45,yaw=-35)),"Sun")
         sun_comp=sun.get_component_by_class(unreal.DirectionalLightComponent)
         sun_comp.set_editor_property("intensity", 10000.0)
         sun_comp.set_editor_property("atmosphere_sun_light",True)
