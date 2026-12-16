@@ -1,0 +1,688 @@
+﻿// LeftBehind - 플레이어 자동 설정 + HUD 서브시스템
+
+#include "LBInteractionSubsystem.h"
+#include "InteractionComponent.h"
+#include "SkillComponent.h"
+#include "InventoryComponent.h"
+#include "LBDataLibrary.h"
+#include "LBSaveGame.h"
+#include "MountComponent.h"
+#include "SurvivalComponent.h"
+#include "LBWorldStateSubsystem.h"
+#include "InteractableActor.h"
+#include "RepairableActor.h"
+#include "EngineUtils.h"
+#include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "SLBHud.h"
+#include "SLBPauseMenu.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "HAL/PlatformTime.h"
+
+const FString ULBInteractionSubsystem::SaveSlotName = TEXT("LeftBehind_Slot0");
+
+bool ULBInteractionSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* World = Cast<UWorld>(Outer);
+	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
+}
+
+void ULBInteractionSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+
+	// 입력 액션과 매핑을 런타임에 생성 (에셋 없이 사용)
+	InteractAction = NewObject<UInputAction>(this, TEXT("IA_Interact_Runtime"));
+	InteractAction->ValueType = EInputActionValueType::Boolean;
+
+	SkillsAction = NewObject<UInputAction>(this, TEXT("IA_Skills_Runtime"));
+	SkillsAction->ValueType = EInputActionValueType::Boolean;
+
+	InputContext = NewObject<UInputMappingContext>(this, TEXT("IMC_LeftBehind_Runtime"));
+	InputContext->MapKey(InteractAction, EKeys::E);
+	InputContext->MapKey(SkillsAction, EKeys::Tab);
+
+	ResetAction = NewObject<UInputAction>(this, TEXT("IA_ResetSave_Runtime"));
+	ResetAction->ValueType = EInputActionValueType::Boolean;
+	InputContext->MapKey(ResetAction, EKeys::F8);
+
+	EatAction = NewObject<UInputAction>(this, TEXT("IA_Eat_Runtime"));
+	EatAction->ValueType = EInputActionValueType::Boolean;
+	InputContext->MapKey(EatAction, EKeys::F);
+
+	MenuAction = NewObject<UInputAction>(this, TEXT("IA_Menu_Runtime"));
+	MenuAction->ValueType = EInputActionValueType::Boolean;
+	InputContext->MapKey(MenuAction, EKeys::P);
+	InputContext->MapKey(MenuAction, EKeys::Escape);
+
+	CreateHud();
+
+	for (FConstPlayerControllerIterator It = InWorld.GetPlayerControllerIterator(); It; ++It)
+	{
+		SetupController(It->Get());
+	}
+}
+
+void ULBInteractionSubsystem::Deinitialize()
+{
+	CloseMenu();
+	RemoveHud();
+	Super::Deinitialize();
+}
+
+void ULBInteractionSubsystem::CreateHud()
+{
+	UWorld* World = GetWorld();
+	UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
+	if (!Viewport || HudWidget.IsValid())
+	{
+		return;
+	}
+
+	TWeakObjectPtr<ULBInteractionSubsystem> WeakThis(this);
+
+	HudWidget = SNew(SLBHud).Owner(WeakThis);
+
+	Viewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 10);
+}
+
+void ULBInteractionSubsystem::RemoveHud()
+{
+	if (!HudWidget.IsValid())
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	if (UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr)
+	{
+		Viewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+	}
+	HudWidget.Reset();
+}
+
+void ULBInteractionSubsystem::SetupController(APlayerController* PC)
+{
+	if (!PC || !PC->IsLocalController() || BoundControllers.Contains(PC))
+	{
+		return;
+	}
+	BoundControllers.Add(PC);
+
+	PC->OnPossessedPawnChanged.AddDynamic(this, &ULBInteractionSubsystem::HandlePossessedPawnChanged);
+
+	if (ULocalPlayer* LP = PC->GetLocalPlayer())
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* InputSub = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			InputSub->AddMappingContext(InputContext, 1);
+		}
+	}
+
+	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PC->InputComponent))
+	{
+		EIC->BindAction(SkillsAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ToggleSkills);
+		EIC->BindAction(ResetAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ResetProgress);
+		EIC->BindAction(EatAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::HandleEat);
+		EIC->BindAction(MenuAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ToggleMenu);
+	}
+
+	if (APawn* Pawn = PC->GetPawn())
+	{
+		SetupPawn(PC, Pawn);
+	}
+}
+
+void ULBInteractionSubsystem::HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
+{
+	if (NewPawn)
+	{
+		SetupPawn(Cast<APlayerController>(NewPawn->GetController()), NewPawn);
+	}
+}
+
+void ULBInteractionSubsystem::SetupPawn(APlayerController* PC, APawn* Pawn)
+{
+	if (!PC || !Pawn)
+	{
+		return;
+	}
+
+	UInteractionComponent* Interaction = Pawn->FindComponentByClass<UInteractionComponent>();
+	if (!Interaction)
+	{
+		Interaction = NewObject<UInteractionComponent>(Pawn, TEXT("InteractionComponent"));
+		Interaction->RegisterComponent();
+		Pawn->AddInstanceComponent(Interaction);
+	}
+
+	USkillComponent* Skills = Pawn->FindComponentByClass<USkillComponent>();
+	if (!Skills)
+	{
+		Skills = NewObject<USkillComponent>(Pawn, TEXT("SkillComponent"));
+		Skills->RegisterComponent();
+		Pawn->AddInstanceComponent(Skills);
+	}
+	PlayerSkills = Skills;
+
+	UInventoryComponent* Inventory = Pawn->FindComponentByClass<UInventoryComponent>();
+	if (!Inventory)
+	{
+		Inventory = NewObject<UInventoryComponent>(Pawn, TEXT("InventoryComponent"));
+		Inventory->RegisterComponent();
+		Pawn->AddInstanceComponent(Inventory);
+	}
+	PlayerInventory = Inventory;
+
+	if (!Pawn->FindComponentByClass<USurvivalComponent>())
+	{
+		USurvivalComponent* Survival = NewObject<USurvivalComponent>(Pawn, TEXT("SurvivalComponent"));
+		Survival->RegisterComponent();
+		Pawn->AddInstanceComponent(Survival);
+	}
+
+	if (!Pawn->FindComponentByClass<UMountComponent>())
+	{
+		UMountComponent* Mount = NewObject<UMountComponent>(Pawn, TEXT("MountComponent"));
+		Mount->RegisterComponent();
+		Pawn->AddInstanceComponent(Mount);
+	}
+
+	// 처음 한 번 저장 데이터 불러오기
+	if (!bLoadedOnce)
+	{
+		bLoadedOnce = true;
+		if (LoadProgress())
+		{
+			AddMessage(TEXT("이어하기: 지난번 기억이 돌아왔다. (F8: 처음부터)"));
+		}
+		else
+		{
+			AddMessage(TEXT("어른들이 모두 사라진 지 석 달째. 오늘은 밖으로 나가 보기로 했다."));
+		}
+	}
+
+	Interaction->OnFocusChanged.AddUniqueDynamic(this, &ULBInteractionSubsystem::HandleFocusChanged);
+
+	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PC->InputComponent))
+	{
+		EIC->BindAction(InteractAction, ETriggerEvent::Started, Interaction, &UInteractionComponent::TryInteract);
+	}
+	else
+	{
+		AddMessage(TEXT("[오류] Enhanced Input 컴포넌트를 찾지 못해 E키 연결 실패"));
+	}
+}
+
+void ULBInteractionSubsystem::HandleFocusChanged(AActor* NewFocus, FText InteractionText)
+{
+	CurrentPrompt = NewFocus
+		? FText::Format(NSLOCTEXT("LeftBehind", "PromptFmt", "[E]  {0}"), InteractionText)
+		: FText::GetEmpty();
+}
+
+void ULBInteractionSubsystem::HandleEat()
+{
+	const UInventoryComponent* Inv = PlayerInventory.Get();
+	if (USurvivalComponent* Survival = Inv ? Inv->GetOwner()->FindComponentByClass<USurvivalComponent>() : nullptr)
+	{
+		Survival->EatBestFood();
+	}
+}
+
+void ULBInteractionSubsystem::ToggleSkills()
+{
+	bShowSkills = !bShowSkills;
+}
+
+void ULBInteractionSubsystem::PushMessage(const UObject* WorldContext, const FString& Message)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (ULBInteractionSubsystem* Sub = World ? World->GetSubsystem<ULBInteractionSubsystem>() : nullptr)
+	{
+		Sub->AddMessage(Message);
+	}
+}
+
+void ULBInteractionSubsystem::AddMessage(const FString& Message)
+{
+	Messages.Add({ Message, FPlatformTime::Seconds() });
+	if (Messages.Num() > MaxMessages)
+	{
+		Messages.RemoveAt(0, Messages.Num() - MaxMessages);
+	}
+}
+
+FText ULBInteractionSubsystem::GetMessagesText() const
+{
+	const double Now = FPlatformTime::Seconds();
+	FString Out;
+	for (const FHudMessage& M : Messages)
+	{
+		if (Now - M.Time <= MessageLifetime)
+		{
+			if (!Out.IsEmpty())
+			{
+				Out += TEXT("\n");
+			}
+			Out += M.Text;
+		}
+	}
+	return FText::FromString(Out);
+}
+
+FText ULBInteractionSubsystem::GetSkillsText() const
+{
+	FString Out;
+
+	// 기술
+	const USkillComponent* Skills = PlayerSkills.Get();
+	if (!Skills || Skills->GetSkills().Num() == 0)
+	{
+		Out += TEXT("아직 아무것도 할 줄 모른다.\n어른들이 남긴 것을 찾아보자.");
+	}
+	else
+	{
+		for (const FSkillProgress& P : Skills->GetSkills())
+		{
+			if (!Out.IsEmpty())
+			{
+				Out += TEXT("\n\n");
+			}
+			FSkillRow Row;
+			const FText Name = ULBDataLibrary::GetSkill(P.SkillId, Row) ? Row.DisplayName : P.DisplayName;
+			Out += FString::Printf(TEXT("%s  —  %s\n지식 %d · 연습 %d회 · 성공 %d회"),
+				*Name.ToString(),
+				*USkillComponent::GetStageText(Skills->GetStage(P.SkillId)).ToString(),
+				P.Knowledge, P.Practice, P.Successes);
+		}
+	}
+
+	// 가방
+	const UInventoryComponent* Inventory = PlayerInventory.Get();
+	Out += TEXT("\n\n────────  가방  ────────\n");
+	if (!Inventory || Inventory->GetEntries().Num() == 0)
+	{
+		Out += TEXT("비어 있음");
+	}
+	else
+	{
+		Out += FString::Printf(TEXT("(%d / %d칸)\n"), Inventory->GetEntries().Num(), Inventory->MaxSlots);
+		for (const FInventoryEntry& E : Inventory->GetEntries())
+		{
+			Out += FString::Printf(TEXT("· %s x%d\n"), *ULBDataLibrary::GetItemName(E.ItemId).ToString(), E.Count);
+		}
+	}
+
+	return FText::FromString(Out);
+}
+
+// ───────────────────────── 저장 / 불러오기 ─────────────────────────
+
+void ULBInteractionSubsystem::NotifyProgressChanged(const UObject* WorldContext)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	ULBInteractionSubsystem* Sub = World ? World->GetSubsystem<ULBInteractionSubsystem>() : nullptr;
+	if (!Sub || Sub->bSaveQueued)
+	{
+		return;
+	}
+	Sub->bSaveQueued = true;
+
+	// 같은 프레임의 변경(소모 처리 등)이 끝난 뒤 저장
+	TWeakObjectPtr<ULBInteractionSubsystem> WeakSub(Sub);
+	World->GetTimerManager().SetTimerForNextTick([WeakSub]()
+	{
+		if (WeakSub.IsValid())
+		{
+			WeakSub->bSaveQueued = false;
+			WeakSub->SaveProgress();
+		}
+	});
+}
+
+void ULBInteractionSubsystem::SaveProgress()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	ULBSaveGame* Save = Cast<ULBSaveGame>(UGameplayStatics::CreateSaveGameObject(ULBSaveGame::StaticClass()));
+	Save->MapName = World->GetMapName();
+
+	if (const USkillComponent* Skills = PlayerSkills.Get())
+	{
+		Save->Skills = Skills->GetSkills();
+	}
+	if (const UInventoryComponent* Inventory = PlayerInventory.Get())
+	{
+		Save->Inventory = Inventory->GetEntries();
+		if (const AActor* Owner = Inventory->GetOwner())
+		{
+			Save->PlayerTransform = Owner->GetActorTransform();
+		}
+	}
+
+	if (const UInventoryComponent* Inv = PlayerInventory.Get())
+	{
+		if (const USurvivalComponent* S = Inv->GetOwner()->FindComponentByClass<USurvivalComponent>())
+		{
+			Save->Hunger = S->Hunger;
+			Save->Energy = S->Energy;
+			Save->Warmth = S->Warmth;
+		}
+	}
+	if (const ULBWorldStateSubsystem* WS = ULBWorldStateSubsystem::Get(this))
+	{
+		Save->Day = WS->GetDay();
+		Save->Hour = WS->GetHour();
+		Save->Weather = WS->GetWeather();
+		Save->Flags = WS->GetFlags();
+		Save->CurrentObjectiveId = WS->GetCurrentObjectiveId();
+		Save->bHasObjectiveState = true;
+	}
+
+	for (TActorIterator<AInteractableActor> It(World); It; ++It)
+	{
+		if (It->bConsumed)
+		{
+			Save->ConsumedActors.Add(It->GetFName());
+		}
+		if (const ARepairableActor* Repairable = Cast<ARepairableActor>(*It))
+		{
+			if (Repairable->bRepaired)
+			{
+				Save->RepairedActors.Add(It->GetFName());
+			}
+		}
+	}
+
+	UGameplayStatics::SaveGameToSlot(Save, SaveSlotName, 0);
+}
+
+bool ULBInteractionSubsystem::LoadProgress()
+{
+	UWorld* World = GetWorld();
+	if (!World || !UGameplayStatics::DoesSaveGameExist(SaveSlotName, 0))
+	{
+		return false;
+	}
+
+	const ULBSaveGame* Save = Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlotName, 0));
+	if (!Save || Save->MapName != World->GetMapName())
+	{
+		return false;
+	}
+
+	if (USkillComponent* Skills = PlayerSkills.Get())
+	{
+		Skills->RestoreSkills(Save->Skills);
+	}
+	if (UInventoryComponent* Inventory = PlayerInventory.Get())
+	{
+		Inventory->RestoreEntries(Save->Inventory);
+		if (AActor* Owner = Inventory->GetOwner())
+		{
+			Owner->SetActorLocationAndRotation(Save->PlayerTransform.GetLocation(), Save->PlayerTransform.GetRotation());
+		}
+	}
+
+	if (const UInventoryComponent* Inv = PlayerInventory.Get())
+	{
+		if (USurvivalComponent* S = Inv->GetOwner()->FindComponentByClass<USurvivalComponent>())
+		{
+			S->Hunger = Save->Hunger;
+			S->Energy = Save->Energy;
+			S->Warmth = Save->Warmth;
+		}
+	}
+	if (ULBWorldStateSubsystem* WS = ULBWorldStateSubsystem::Get(this))
+	{
+		WS->SetTime(Save->Day, Save->Hour);
+		WS->SetWeather(Save->Weather);
+		WS->RestoreFlags(Save->Flags);
+		if (Save->bHasObjectiveState)
+		{
+			WS->SetCurrentObjectiveId(Save->CurrentObjectiveId);
+		}
+	}
+
+	for (TActorIterator<AInteractableActor> It(World); It; ++It)
+	{
+		if (Save->ConsumedActors.Contains(It->GetFName()))
+		{
+			It->MarkConsumed();
+		}
+		if (ARepairableActor* Repairable = Cast<ARepairableActor>(*It))
+		{
+			if (Save->RepairedActors.Contains(It->GetFName()))
+			{
+				Repairable->SetRepaired(true);
+			}
+		}
+	}
+	return true;
+}
+
+void ULBInteractionSubsystem::ResetProgress()
+{
+	UGameplayStatics::DeleteGameInSlot(SaveSlotName, 0);
+	AddMessage(TEXT("[테스트] 저장을 지웠다. 플레이를 다시 시작하면 처음부터 시작한다."));
+}
+
+// ───────────────────────── UI 데이터 ─────────────────────────
+
+bool ULBInteractionSubsystem::GetMessageLine(int32 Index, FString& OutText, float& OutAlpha) const
+{
+	const double Now = FPlatformTime::Seconds();
+	TArray<const FHudMessage*, TInlineAllocator<8>> Live;
+	for (const FHudMessage& M : Messages)
+	{
+		if (Now - M.Time <= MessageLifetime)
+		{
+			Live.Add(&M);
+		}
+	}
+	if (!Live.IsValidIndex(Index))
+	{
+		return false;
+	}
+	const FHudMessage* M = Live[Index];
+	OutText = M->Text;
+	OutAlpha = FMath::Clamp(static_cast<float>((MessageLifetime - (Now - M->Time)) / 1.5), 0.f, 1.f);
+	return true;
+}
+
+bool ULBInteractionSubsystem::GetSkillInfo(int32 Index, FText& OutName, FText& OutStage, float& OutProgress, FText& OutDetail) const
+{
+	const USkillComponent* Skills = PlayerSkills.Get();
+	if (!Skills)
+	{
+		return false;
+	}
+	const TArray<FSkillProgress> All = Skills->GetSkills();
+	if (!All.IsValidIndex(Index))
+	{
+		return false;
+	}
+	const FSkillProgress& P = All[Index];
+	FSkillRow Row;
+	OutName = ULBDataLibrary::GetSkill(P.SkillId, Row) ? Row.DisplayName : P.DisplayName;
+	const ESkillStage Stage = Skills->GetStage(P.SkillId);
+	OutStage = USkillComponent::GetStageText(Stage);
+
+	switch (Stage)
+	{
+	case ESkillStage::Studied:  OutProgress = 0.f; break;
+	case ESkillStage::Tried:    OutProgress = FMath::Clamp(static_cast<float>(P.Practice) / Skills->FamiliarPractice, 0.f, 0.95f); break;
+	case ESkillStage::Familiar: OutProgress = FMath::Clamp(static_cast<float>(P.Practice - Skills->FamiliarPractice) / FMath::Max(Skills->ProficientPractice - Skills->FamiliarPractice, 1), 0.f, 1.f); break;
+	case ESkillStage::Proficient: OutProgress = 1.f; break;
+	default: OutProgress = 0.f; break;
+	}
+
+	OutDetail = FText::FromString(FString::Printf(TEXT("지식 %d · 연습 %d · 성공 %d"), P.Knowledge, P.Practice, P.Successes));
+	return true;
+}
+
+bool ULBInteractionSubsystem::GetInventorySlot(int32 Index, FText& OutName, int32& OutCount, FLinearColor& OutColor) const
+{
+	const UInventoryComponent* Inv = PlayerInventory.Get();
+	if (!Inv)
+	{
+		return false;
+	}
+	const TArray<FInventoryEntry> Entries = Inv->GetEntries();
+	if (!Entries.IsValidIndex(Index))
+	{
+		return false;
+	}
+	const FInventoryEntry& E = Entries[Index];
+	OutCount = E.Count;
+
+	FItemRow Row;
+	EItemCategory Cat = EItemCategory::Misc;
+	if (ULBDataLibrary::GetItem(E.ItemId, Row))
+	{
+		OutName = Row.DisplayName;
+		Cat = Row.Category;
+	}
+	else
+	{
+		OutName = FText::FromName(E.ItemId);
+	}
+
+	switch (Cat)
+	{
+	case EItemCategory::Tool:     OutColor = FLinearColor(0.35f, 0.55f, 0.80f); break;
+	case EItemCategory::Part:     OutColor = FLinearColor(0.55f, 0.55f, 0.58f); break;
+	case EItemCategory::Material: OutColor = FLinearColor(0.65f, 0.50f, 0.32f); break;
+	case EItemCategory::Food:     OutColor = FLinearColor(0.45f, 0.70f, 0.35f); break;
+	case EItemCategory::Medicine: OutColor = FLinearColor(0.85f, 0.35f, 0.35f); break;
+	default:                      OutColor = FLinearColor(0.5f, 0.5f, 0.5f); break;
+	}
+	return true;
+}
+
+int32 ULBInteractionSubsystem::GetInventoryUsed() const
+{
+	const UInventoryComponent* Inv = PlayerInventory.Get();
+	return Inv ? Inv->GetEntries().Num() : 0;
+}
+
+int32 ULBInteractionSubsystem::GetInventoryMax() const
+{
+	const UInventoryComponent* Inv = PlayerInventory.Get();
+	return Inv ? Inv->MaxSlots : 12;
+}
+
+bool ULBInteractionSubsystem::GetSurvivalValues(float& OutHunger, float& OutEnergy, float& OutWarmth, int32& OutPenalty) const
+{
+	const UInventoryComponent* Inv = PlayerInventory.Get();
+	const USurvivalComponent* S = Inv ? Inv->GetOwner()->FindComponentByClass<USurvivalComponent>() : nullptr;
+	if (!S)
+	{
+		return false;
+	}
+	OutHunger = S->Hunger;
+	OutEnergy = S->Energy;
+	OutWarmth = S->Warmth;
+	OutPenalty = S->GetDifficultyPenalty();
+	return true;
+}
+
+// ───────────────────────── 일시정지 메뉴 ─────────────────────────
+
+void ULBInteractionSubsystem::ToggleMenu()
+{
+	if (IsMenuOpen())
+	{
+		CloseMenu();
+	}
+	else
+	{
+		OpenMenu();
+	}
+}
+
+void ULBInteractionSubsystem::OpenMenu()
+{
+	UWorld* World = GetWorld();
+	UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	if (!Viewport || !PC || IsMenuOpen())
+	{
+		return;
+	}
+
+	TSharedRef<SLBPauseMenu> Menu = SNew(SLBPauseMenu).Owner(TWeakObjectPtr<ULBInteractionSubsystem>(this));
+	MenuWidget = Menu;
+	MenuController = PC;
+	Viewport->AddViewportWidgetContent(Menu, 50);
+
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(Menu);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->SetInputMode(Mode);
+	PC->bShowMouseCursor = true;
+	PC->SetPause(true);
+}
+
+void ULBInteractionSubsystem::CloseMenu()
+{
+	if (!MenuWidget.IsValid())
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	if (UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr)
+	{
+		Viewport->RemoveViewportWidgetContent(MenuWidget.ToSharedRef());
+	}
+	MenuWidget.Reset();
+
+	if (APlayerController* PC = MenuController.Get())
+	{
+		PC->SetPause(false);
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->bShowMouseCursor = false;
+	}
+	MenuController.Reset();
+}
+
+void ULBInteractionSubsystem::MenuSave()
+{
+	SaveProgress();
+	AddMessage(TEXT("오늘 있었던 일을 공책에 적어 두었다. (저장됨)"));
+	CloseMenu();
+}
+
+void ULBInteractionSubsystem::MenuRestart()
+{
+	UWorld* World = GetWorld();
+	CloseMenu();
+	UGameplayStatics::DeleteGameInSlot(SaveSlotName, 0);
+	if (World)
+	{
+		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World)));
+	}
+}
+
+void ULBInteractionSubsystem::MenuQuit()
+{
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	SaveProgress();
+	CloseMenu();
+	UKismetSystemLibrary::QuitGame(World, PC, EQuitPreference::Quit, false);
+}

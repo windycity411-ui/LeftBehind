@@ -1,0 +1,133 @@
+﻿// LeftBehind - 플레이어 자동 설정 + HUD 서브시스템
+// 게임 시작 시 플레이어 캐릭터에 상호작용·기술 컴포넌트를 붙이고,
+// E(상호작용)·Tab(기술 목록) 입력과 HUD를 연결함. 템플릿 블루프린트 수정 불필요.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "LBInteractionSubsystem.generated.h"
+
+class APlayerController;
+class APawn;
+class UInputAction;
+class UInputMappingContext;
+class USkillComponent;
+class UInventoryComponent;
+class SWidget;
+
+UCLASS()
+class LEFTBEHIND_API ULBInteractionSubsystem : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Deinitialize() override;
+
+	/** 화면 왼쪽 아래 메시지 기록에 한 줄 추가 (어디서든 호출 가능) */
+	static void PushMessage(const UObject* WorldContext, const FString& Message);
+
+	UFUNCTION(BlueprintCallable, Category = "LeftBehind|HUD")
+	void AddMessage(const FString& Message);
+
+	UFUNCTION(BlueprintCallable, Category = "LeftBehind|HUD")
+	void ToggleSkills();
+
+	/** 진행 상황이 바뀌었음을 알림 → 다음 프레임에 자동 저장 */
+	static void NotifyProgressChanged(const UObject* WorldContext);
+
+	UFUNCTION(BlueprintCallable, Category = "LeftBehind|Save")
+	void SaveProgress();
+
+	UFUNCTION(BlueprintCallable, Category = "LeftBehind|Save")
+	bool LoadProgress();
+
+	/** 저장 삭제 (테스트용, F8) */
+	UFUNCTION(BlueprintCallable, Category = "LeftBehind|Save")
+	void ResetProgress();
+
+	static const FString SaveSlotName;
+
+	// ── UI 데이터 (SLBHud / SLBPauseMenu 가 읽음) ──
+	FText GetPromptText() const { return CurrentPrompt; }
+	bool GetMessageLine(int32 Index, FString& OutText, float& OutAlpha) const;
+	bool IsSkillsPanelOpen() const { return bShowSkills; }
+	bool GetSkillInfo(int32 Index, FText& OutName, FText& OutStage, float& OutProgress, FText& OutDetail) const;
+	bool GetInventorySlot(int32 Index, FText& OutName, int32& OutCount, FLinearColor& OutColor) const;
+	int32 GetInventoryUsed() const;
+	int32 GetInventoryMax() const;
+	bool GetSurvivalValues(float& OutHunger, float& OutEnergy, float& OutWarmth, int32& OutPenalty) const;
+
+	// ── 일시정지 메뉴 ──
+	void ToggleMenu();
+	void OpenMenu();
+	void CloseMenu();
+	bool IsMenuOpen() const { return MenuWidget.IsValid(); }
+	void MenuSave();
+	void MenuRestart();
+	void MenuQuit();
+
+	/** 메시지 유지 시간 (초) */
+	float MessageLifetime = 7.f;
+
+	/** 화면에 동시에 보이는 최대 메시지 수 */
+	int32 MaxMessages = 5;
+
+private:
+	void SetupController(APlayerController* PC);
+	void SetupPawn(APlayerController* PC, APawn* Pawn);
+	void CreateHud();
+	void RemoveHud();
+
+	FText GetMessagesText() const;
+	FText GetSkillsText() const;
+
+	UFUNCTION()
+	void HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn);
+
+	UFUNCTION()
+	void HandleFocusChanged(AActor* NewFocus, FText InteractionText);
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> SkillsAction;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> ResetAction;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> EatAction;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> MenuAction;
+
+	TSharedPtr<class SWidget> MenuWidget;
+	TWeakObjectPtr<APlayerController> MenuController;
+
+	void HandleEat();
+
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> InputContext;
+
+	bool bLoadedOnce = false;
+	bool bSaveQueued = false;
+
+	TSet<TWeakObjectPtr<APlayerController>> BoundControllers;
+	TWeakObjectPtr<USkillComponent> PlayerSkills;
+	TWeakObjectPtr<UInventoryComponent> PlayerInventory;
+
+	struct FHudMessage
+	{
+		FString Text;
+		double Time = 0.0;
+	};
+	TArray<FHudMessage> Messages;
+
+	FText CurrentPrompt;
+	bool bShowSkills = false;
+	TSharedPtr<SWidget> HudWidget;
+};

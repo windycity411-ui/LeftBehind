@@ -1,0 +1,14 @@
+# Unreal 빌드·캐시
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.slnx
+*.suo
+*.VC.db
+_to_delete/
+_export/
+# 에셋(용량 큼)은 저장소에 넣지 않음 — 각자 PC에 Fab에서 받음
+Content/

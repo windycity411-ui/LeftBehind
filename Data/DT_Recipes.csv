@@ -1,0 +1,4 @@
+---,DisplayName,SkillId,Difficulty,Inputs,OutputItemId,OutputCount,FailItemId,FailCount
+CookedRice,밥,Cooking,2,"((ItemId=""Rice"",Count=1))",CookedRice,1,BurntRice,1
+NoodleSoup,라면국,Cooking,1,"((ItemId=""InstantNoodles"",Count=1))",NoodleSoup,1,,0
+VeggieSoup,채소국,Cooking,3,"((ItemId=""Vegetables"",Count=1),(ItemId=""Rice"",Count=1))",VeggieSoup,1,BurntRice,1

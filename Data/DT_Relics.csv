@@ -1,0 +1,18 @@
+---,DisplayName,Description,RelicType,SkillId,SkillDisplayName,Knowledge,bRequiresPower,GrantItemId,GrantItemCount,LetterText
+BikeManual,자전거 수리 매뉴얼,"기름때가 묻은 얇은 책자. 누군가 체인 그림에 볼펜으로 동그라미를 쳐 놓았다.",Record,BikeRepair,자전거 수리,2,False,,0,
+GrandpaToolbox,할아버지의 공구함,"뚜껑 안쪽에 삐뚤빼뚤한 글씨로 '조일 땐 오른쪽, 풀 땐 왼쪽'이라고 적혀 있다.",Tool,BikeRepair,자전거 수리,1,False,HexWrenchSet,1,
+RecipeNotebook,엄마의 레시피 수첩,"'밥물은 손등까지'라는 메모 옆에 작은 하트가 그려져 있다.",Record,Cooking,요리,2,False,,0,
+FarmDiary,농사 일지,"날짜별로 비, 맑음, 모종 심음이 적혀 있다. 마지막 장은 비어 있다.",Record,Farming,농사,2,False,VegetableSeeds,10,
+ElectricianNote,전기 기사의 작업 수첩,"'발전기: 연료 확인 → 초크 닫고 → 줄 당기기. 빨간 선이 +' 라고 적혀 있다.",Record,Electrical,전기,2,False,Screwdriver,1,
+WeldingTextbook,용접기능사 필기 교본,"형광펜 밑줄이 절반쯤에서 멈춰 있다.",Record,Welding,용접,1,False,,0,
+TabletLecture,배터리가 남은 태블릿,"화면에 '용접 기초 3강' 영상이 멈춰 있다.",Digital,Welding,용접,3,True,,0,
+MomVideo,엄마의 영상 메시지,"휴대폰 화면에 '우리 딸 보렴'이라는 제목의 영상이 있다.",Message,Cooking,요리,1,True,,0,"(화면 속 엄마가 기침을 참으며 웃는다)
+
+엄마야. 이걸 보고 있다면… 엄마는 옆에 없겠지.
+미안해. 밥 하는 거, 고장 난 거 고치는 거, 하나도 제대로 안 가르쳐 줬네.
+'나중에 다 인터넷 보면 돼' 하던 네 말이 맞을 줄 알았어.
+
+냉장고 옆 서랍에 엄마 레시피 수첩 있어. 밥물은 손등까지.
+그리고… 혼자 있지 마. 꼭 다른 사람을 찾아.
+사랑해. 잘 먹고, 잘 자고. 그거면 돼."
+FirstAidKit,구급상자 속 안내문,"상처 소독 순서가 그림으로 그려진 종이와 붕대가 들어 있다.",Record,FirstAid,응급처치,2,False,Bandage,3,

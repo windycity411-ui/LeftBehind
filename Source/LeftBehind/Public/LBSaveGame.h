@@ -1,0 +1,51 @@
+﻿// LeftBehind - 저장 데이터
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/SaveGame.h"
+#include "SkillTypes.h"
+#include "LBSaveGame.generated.h"
+
+UCLASS()
+class LEFTBEHIND_API ULBSaveGame : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY()
+	int32 Version = 1;
+
+	UPROPERTY()
+	FString MapName;
+
+	UPROPERTY()
+	FTransform PlayerTransform;
+
+	UPROPERTY()
+	TArray<FSkillProgress> Skills;
+
+	UPROPERTY()
+	TArray<FInventoryEntry> Inventory;
+
+	/** 이미 줍거나 읽어서 사라진 물건 (레벨 액터 이름) */
+	UPROPERTY()
+	TArray<FName> ConsumedActors;
+
+	/** 수리 완료한 물건 */
+	UPROPERTY()
+	TArray<FName> RepairedActors;
+
+	// 생존
+	UPROPERTY() float Hunger = 85.f;
+	UPROPERTY() float Energy = 90.f;
+	UPROPERTY() float Warmth = 100.f;
+
+	// 세계
+	UPROPERTY() int32 Day = 1;
+	UPROPERTY() float Hour = 8.f;
+	UPROPERTY() ELBWeather Weather = ELBWeather::Clear;
+	UPROPERTY() TArray<FName> Flags;
+	UPROPERTY() FName CurrentObjectiveId;
+	UPROPERTY() bool bHasObjectiveState = false;
+};
