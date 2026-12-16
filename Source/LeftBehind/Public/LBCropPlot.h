@@ -17,6 +17,7 @@ public:
     UPROPERTY(VisibleAnywhere, Category="Farming") bool bPlanted=false;
     UPROPERTY(VisibleAnywhere, Category="Farming") float Growth=0.f;
     UPROPERTY(VisibleAnywhere, Category="Farming") float Moisture=0.f;
+    virtual FText GetInteractionText_Implementation() const override;
     virtual void Tick(float DeltaSeconds) override;
     private: double LastGameHour=-1.0;
 };
