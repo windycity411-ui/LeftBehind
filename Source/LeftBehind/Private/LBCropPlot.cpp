@@ -15,6 +15,18 @@ ALBCropPlot::ALBCropPlot()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (Cube.Succeeded()) Mesh->SetStaticMesh(Cube.Object);
 }
+void ALBCropPlot::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    if (!StableId.IsValid()) StableId=FGuid::NewGuid();
+}
+void ALBCropPlot::RestoreCropState(bool bInPlanted, float InGrowth, float InMoisture)
+{
+    bPlanted=bInPlanted;
+    Growth=bPlanted?FMath::Clamp(InGrowth,0.f,1.f):0.f;
+    Moisture=bPlanted?FMath::Clamp(InMoisture,0.f,1.f):0.f;
+    LastGameHour=-1.0;
+}
 void ALBCropPlot::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -26,7 +38,7 @@ void ALBCropPlot::Tick(float DeltaSeconds)
     if (!bPlanted || Growth>=1.f) return;
     const auto Weather=WorldState->GetWeather();
     if (Weather==ELBWeather::Rain) Moisture=1.f;
-    const float WetHours=FMath::Min(Elapsed,Moisture*12.f);
+    const float WetHours=Weather==ELBWeather::Rain?Elapsed:FMath::Min(Elapsed,Moisture*12.f);
     Growth=FMath::Clamp(Growth+WetHours/FMath::Max(1.f,GrowthHours)*(Weather==ELBWeather::Cold?0.25f:1.f),0.f,1.f);
     if (Weather!=ELBWeather::Rain) Moisture=FMath::Max(0.f,Moisture-Elapsed/12.f);
 }
