@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "LBInteractionSubsystem.h"
 #include "LBUIStyle.h"
+#include "LBInterior.h"
 #include "Widgets/SLeafWidget.h"
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
@@ -95,8 +96,11 @@ public:
         Shapes.Reset();
         Plaza.Reset();
         Sites.Reset();
+        Interiors.Reset();
         UWorld* W = MapWorld.Get();
         if (!W) return;
+        for (TActorIterator<ALBInterior> It(W); It; ++It)
+            Interiors.Add(*It);
         AddSites<ALBWorkbenchActor>(W,TEXT("작업대"));
         AddSites<ALBBuildStation>(W,TEXT("건설대"));
         AddSites<ALBCropPlot>(W,TEXT("텃밭"));
@@ -151,7 +155,7 @@ public:
             else
             {
                 const FVector2D X=S.X,Y=S.Y;
-                Line({Project(S.Center-X-Y),Project(S.Center+X-Y),Project(S.Center+X+Y),Project(S.Center-X+Y),Project(S.Center-X-Y)},FLinearColor(0.28f,0.61f,0.59f),1.f,Layer+2);
+                Line({Project(S.Center-X-Y),Project(S.Center+X-Y),Project(S.Center+X+Y),Project(S.Center-X+Y),Project(S.Center-X-Y)},FLinearColor(0.23f,0.32f,0.35f),1.f,Layer+2);
             }
         }
         auto Caption = [&](FVector2D At, double Width, const FString& Text, FLinearColor Ink, int32 Z)
@@ -197,6 +201,33 @@ public:
                     FMath::Max(0.,Point.Y-(bFull ? 42. : 29.))},LabelWidth,TEXT(" 어반센터프라자"),Tint,3);
             }
         }
+        // Read flags every frame so crossing a threshold immediately updates both maps.
+        const float Pulse = 0.5f+0.5f*float(FMath::Sin(FPlatformTime::Seconds()*2.5));
+        for (const auto& WeakRoom : Interiors)
+        {
+            const ALBInterior* Room = WeakRoom.Get();
+            if (!Room || !Room->IsFound()) continue;
+            const bool Visited = Room->IsVisited();
+            const FVector2D C = Project(Room->FootprintCenter);
+            const FVector2D Half = Room->FootprintHalf*Factor;
+            const FVector2D X(Half.X,0), Y(0,Half.Y);
+            const TArray<FVector2D> Loop{C-X-Y,C+X-Y,C+X+Y,C-X+Y,C-X-Y};
+            if (!Visited)
+                Line(Loop,FLinearColor(0.68f,0.88f,1.f,0.10f+Pulse*0.21f),5.f+Pulse*3.f,Layer+3);
+            const float Brightness = Visited ? 0.92f : 0.38f+0.62f*Pulse;
+            Line(Loop,FLinearColor(Brightness,Brightness,Brightness),Visited ? 1.8f : 2.2f+Pulse,Layer+4);
+            const FVector2D Door = Project(FVector2D(Room->GetActorLocation()));
+            const FVector2D In = FVector2D(Room->GetActorForwardVector());
+            const FVector2D Side(-In.Y,In.X);
+            const FLinearColor Gold(1.f,0.68f,0.12f);
+            const double Arrow = bFull ? 7. : 4.;
+            Line({Door+(Side-In)*Arrow,Door+In*Arrow,Door-(Side+In)*Arrow},Gold,2.5f,Layer+5);
+            if (bFull && Half.X>42 && Half.Y>27 && !Room->Title.Contains(TEXT("어반센터")))
+            {
+                const double LabelWidth = Room->Title.Len()*17.+15.;
+                Caption(C-FVector2D(LabelWidth/2,16),LabelWidth,TEXT(" ")+Room->Title,FLinearColor::White,4);
+            }
+        }
         if (UWorld* W = MapWorld.Get())
             if (APlayerController* PC = W->GetFirstPlayerController())
                 if (APawn* Pawn = PC->GetPawn())
@@ -228,6 +259,7 @@ public:
             }
             if (bFull)
             {
+                Caption({14,47},368,TEXT("  점멸  미방문    흰색  방문    노란 화살표  입구"),FLinearColor::White,10);
                 // Distances use the same cm-to-Slate transform as map geometry.
                 const double PixelsPerMeter = Factor*100.;
                 int32 ScaleMeters = 1;
@@ -248,6 +280,7 @@ private:
     struct FShape { FVector2D Center,Half,X,Y; double Radius=0; bool bRoad=false; };
     struct FSite { FVector2D Point; FString Name; };
     TArray<FSite> Sites;
+    TArray<TWeakObjectPtr<ALBInterior>> Interiors;
     template<class T> void AddSites(UWorld* W, const TCHAR* Name)
     {
         for (TActorIterator<T> It(W); It; ++It)

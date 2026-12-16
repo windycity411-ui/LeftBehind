@@ -17,6 +17,7 @@
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "SLBHud.h"
+#include "LBInterior.h"
 #include "SLBMinimap.h"
 #include "SLBPauseMenu.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -262,6 +263,7 @@ void ULBInteractionSubsystem::SetupPawn(APlayerController* PC, APawn* Pawn)
 	if (!bLoadedOnce)
 	{
 		bLoadedOnce = true;
+		ALBInterior::Install(GetWorld());
 		if (LoadProgress())
 		{
 			AddMessage(TEXT("이어하기: 지난번 기억이 돌아왔다. (F8: 처음부터)"));
