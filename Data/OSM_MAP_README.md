@@ -1,13 +1,12 @@
-﻿# Bongdam map prototype
+﻿# Bongdam prototype
 
-1. Verify the Urban Center Plaza centre latitude and longitude in WGS84.
-2. From Data, run `py fetch_osm.py --lat LAT --lon LON --size-m 1000 --output bongdam_osm.json` (replace LAT/LON).
-3. Save any open Unreal level manually before running the script. Enable Python Editor Script Plugin and Editor Scripting Utilities.
-4. In Unreal Cmd: `py "C:/UnrealProjects/LeftBehind/Data/build_osm_level.py"`.
-5. Inspect the new /Game/Maps/LB_Bongdam_Blockout level and save manually. Existing target levels are not overwritten. If a run fails midway, inspect the partial level before retrying.
+Address reference origin: 37.2250815, 126.9469963 (see bongdam_map_config.json). Not a surveyed centre or entrance.
 
-## Limitations
-Flat ground only, not real elevation or Unreal Landscape. Building blocks use axis-aligned bounding boxes, not exact footprints. Building relations are skipped; roads are overlapping straight segments. Ways crossing the bounding box may extend beyond the ground. Heights and widths use fallback estimates when absent. No lighting, player start, materials, gameplay actors or navmesh are generated. UE runtime/editor API compatibility is untested. OSM data acquisition is not yet verified. Keep the original gameplay level intact.
+From Data: `py fetch_osm.py --lat 37.2250815 --lon 126.9469963 --size-m 1000 --output bongdam_osm.json`.
+Save current level first. Enable Python Editor Script Plugin and Editor Scripting Utilities, compile LeftBehind C++.
+Unreal Cmd: `py "C:/UnrealProjects/LeftBehind/Data/build_osm_level.py"`.
+For explicit rebuild, open /Game/Maps/LB_Bongdam_Blockout manually, then in Python console import the module from Data and call `build(ROOT / 'bongdam_osm.json', regenerate=True)`. Only actors with both OSM_ label and LB_OSM_GENERATED tag are replaced. Inspect before saving; no automatic save. Back up level first.
 
-## Attribution
-© OpenStreetMap contributors — https://www.openstreetmap.org/copyright (ODbL). Retain attribution and review applicable database redistribution obligations before distributing derived data.
+Validation: check road orientation, start clearance and actual entrance, NavMesh brush bounds and navigation build, ZoneVolume reflected properties and overlap, repeat generation and preservation of untagged actors. All UE API calls remain untested. Zones are generic exterior building zones, not classified by use. PlayerStart is provisional roadside location. Flat ground, bounding-box buildings, skipped relations, no DEM, no lighting, no interiors. OSM download not verified. Ways can extend beyond ground. Do not merge before review and owner approval.
+
+© OpenStreetMap contributors — https://www.openstreetmap.org/copyright (ODbL). Review redistribution obligations.
