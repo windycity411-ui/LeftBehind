@@ -35,6 +35,7 @@ def place_test_props():
             raise RuntimeError("Build C++ first: " + cls)
     existing = {}
     obstacles = []
+    rejected = {"ground": 0, "obstacle": 0, "spacing": 0}
     for a in actors:
         label = a.get_actor_label()
         if label.startswith(PREFIX) and unreal.Name(TAG) in a.get_editor_property("tags"):
@@ -45,20 +46,26 @@ def place_test_props():
             if label == "OSM_Ground":
                 continue
             origin, extent = a.get_actor_bounds(True)
-            # Large thin generic floors are handled by the ground trace.
-            if not label.startswith(("OSM_Building_", "OSM_Road_")) and extent.z <= 25 and min(extent.x, extent.y) >= 500:
-                continue
-            obstacles.append((origin, extent))
+            obstacles.append((origin, extent, label))
         elif isinstance(a, unreal.InteractableActor):
             origin, extent = a.get_actor_bounds(True)
-            obstacles.append((origin, extent))
+            obstacles.append((origin, extent, label))
     ignored = list(existing.values())
     reserved = []
-    def safe(loc, radius):
-        for o, e in obstacles:
-            if abs(loc.x-o.x) < e.x+radius and abs(loc.y-o.y) < e.y+radius:
+    def safe(loc, z, radius):
+        for o, e, label in obstacles:
+            if abs(loc.x-o.x) >= e.x+radius or abs(loc.y-o.y) >= e.y+radius:
+                continue
+            # Supporting floor below the prop is not a wall. OSM roads remain excluded.
+            if not label.startswith(("OSM_Building_", "OSM_Road_")) and o.z+e.z <= z+2:
+                continue
+            if label.startswith(("OSM_Building_", "OSM_Road_")) or (o.z-e.z < z+300 and o.z+e.z > z+2):
+                rejected["obstacle"] += 1
                 return False
-        return all(math.hypot(loc.x-p.x, loc.y-p.y) >= radius+r for p,r in reserved)
+        if not all(math.hypot(loc.x-p.x, loc.y-p.y) >= radius+r for p,r in reserved):
+            rejected["spacing"] += 1
+            return False
+        return True
     def floor(loc):
         hit = unreal.SystemLibrary.line_trace_single(
             world, unreal.Vector(loc.x,loc.y,base.z+100),
@@ -68,9 +75,14 @@ def place_test_props():
         if not hit:
             return None
         t = hit.to_tuple()
-        if not t[0] or abs(t[4].z-(base.z-90)) > 150:
+        if not t[0]:
             return None
-        return t[4].z
+        # HitResult exposes impact point/normal as named editor properties.
+        point = hit.get_editor_property("impact_point")
+        normal = hit.get_editor_property("impact_normal")
+        if normal.z < 0.85 or abs(point.z-base.z) > 350:
+            return None
+        return point.z
     plan = []
     for name, cls, props, f, r in SPECS:
         label = PREFIX+name
@@ -88,20 +100,25 @@ def place_test_props():
         if any(a.get_actor_label()==label for a in actors):
             raise RuntimeError("Untagged label collision: "+label)
         candidates = [(f,r)]
-        for d in range(300,3001,300):
-            candidates.extend((f+df,r+dr) for df,dr in [(d,0),(-d,0),(0,d),(0,-d),(d,d),(d,-d),(-d,d),(-d,-d)])
+        # Search a full grid, nearest preferred position first (up to 60 m).
+        offsets = [(df,dr) for df in range(-6000,6001,300) for dr in range(-6000,6001,300)]
+        offsets.sort(key=lambda p: p[0]*p[0]+p[1]*p[1])
+        candidates.extend((f+df,r+dr) for df,dr in offsets if df or dr)
         for cf,cr in candidates:
             loc=base+fwd*cf+right*cr
-            if math.hypot(loc.x-base.x,loc.y-base.y)<200 or not safe(loc,150):
+            if math.hypot(loc.x-base.x,loc.y-base.y)<200:
                 continue
             z=floor(loc)
             if z is None:
+                rejected["ground"] += 1
+                continue
+            if not safe(loc,z,150):
                 continue
             reserved.append((loc,150))
             plan.append((label,cls,props,loc,z))
             break
         else:
-            raise RuntimeError("No safe test location for "+label+"; move PlayerStart to open ground")
+            raise RuntimeError("No safe test location for "+label+"; rejected="+str(rejected)+"; inspect ground collision and PlayerStart")
     created=[]
     try:
         for label,cls,props,loc,z in plan:
