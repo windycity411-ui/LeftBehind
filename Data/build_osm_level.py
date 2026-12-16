@@ -21,7 +21,7 @@ def number(value, default):
     except (ValueError, TypeError):
         return default
 
-def build(source):
+def build(source, regenerate=False):
     data = json.loads(Path(source).read_text(encoding="utf-8-sig"))
     origin = data["origin"]
     size = float(data["size_m"])
@@ -66,22 +66,79 @@ def build(source):
     if not cube:
         raise RuntimeError("Engine cube missing")
     level=unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-    if unreal.EditorAssetLibrary.does_asset_exist(LEVEL):
-        raise RuntimeError("Target level already exists; no overwrite performed")
-    if not level.new_level(LEVEL):
-        raise RuntimeError("Could not create dedicated level")
     sub=unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    if unreal.EditorAssetLibrary.does_asset_exist(LEVEL):
+        if not regenerate:
+            raise RuntimeError("Target exists; explicit regenerate=True required")
+        world=unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+        if world.get_path_name().split('.')[0] != LEVEL:
+            raise RuntimeError("Open the dedicated target level manually first")
+    elif not level.new_level(LEVEL):
+        raise RuntimeError("Could not create dedicated level")
+    old=[a for a in sub.get_all_level_actors() if a.get_actor_label().startswith('OSM_') and unreal.Name(TAG) in a.get_editor_property('tags')]
+    created=[]
+    def mark(a,label):
+        if not a:
+            raise RuntimeError('Spawn failed: '+label)
+        created.append(a)
+        a.set_actor_label('OSM_'+label)
+        a.set_editor_property('tags',[unreal.Name(TAG)])
+        return a
     def block(label,x,y,z,w,d,h,yaw):
         a=sub.spawn_actor_from_object(cube,unreal.Vector(x,y,z),unreal.Rotator(0,0,yaw))
-        if not a:
-            raise RuntimeError("Spawn failed: "+label)
-        a.set_actor_label("OSM_"+label)
-        a.set_editor_property("tags",[unreal.Name(TAG)])
+        mark(a,label)
         a.set_actor_scale3d(unreal.Vector(w/100,d/100,h/100))
         return a
-    block("Ground",0,0,-50,size*100,size*100,100,0)
-    for plan in plans:
-        block(*plan)
+    # Choose a provisional road-side start near the origin, outside building boxes.
+    buildings=[p for p in plans if p[0].startswith("Building_")]
+    roads=sorted((p for p in plans if p[0].startswith("Road_")),key=lambda p: math.hypot(p[1],p[2]))
+    start=None
+    for p in roads:
+        _,x,y,_,_,w,_,yaw=p
+        for side in (-1,1):
+            offset=side*(w/2+150)
+            sx=x-math.sin(math.radians(yaw))*offset
+            sy=y+math.cos(math.radians(yaw))*offset
+            if max(abs(sx),abs(sy))<size*50-200 and not any(abs(sx-b[1])<b[4]/2+100 and abs(sy-b[2])<b[5]/2+100 for b in buildings):
+                start=(sx,sy,yaw)
+                break
+        if start:
+            break
+    if start is None:
+        raise RuntimeError("No safe provisional player start")
+    zone_class=unreal.load_class(None,"/Script/LeftBehind.ZoneVolume")
+    if not zone_class:
+        raise RuntimeError("ZoneVolume class unavailable; compile project first")
+    try:
+        block("Ground",0,0,-50,size*100,size*100,100,0)
+        for plan in plans:
+            block(*plan)
+        sx,sy,yaw=start
+        mark(sub.spawn_actor_from_class(unreal.PlayerStart,unreal.Vector(sx,sy,120),unreal.Rotator(0,0,yaw)),"PlayerStart")
+        nav=mark(sub.spawn_actor_from_class(unreal.NavMeshBoundsVolume,unreal.Vector(0,0,500),unreal.Rotator()),"Navigation")
+        # Brush dimensions depend on editor defaults; verify bounds before building navigation.
+        _,extent=nav.get_actor_bounds(False)
+        if min(extent.x,extent.y,extent.z)<=0:
+            raise RuntimeError("NavMesh volume brush has no usable bounds")
+        nav.set_actor_scale3d(unreal.Vector(size*50/extent.x,size*50/extent.y,1000/extent.z))
+        for b in buildings:
+            _,x,y,_,w,d,_,_=b
+            zone=mark(sub.spawn_actor_from_class(zone_class,unreal.Vector(x,y,150),unreal.Rotator()),"Zone_"+b[0])
+            zone.set_editor_property("zone_id",unreal.Name("OSM_"+b[0]))
+            zone.set_editor_property("zone_name","건물 "+b[0])
+            zone.set_editor_property("description","건물 외부 탐색 구역 (임시)")
+            zone.set_editor_property("indoor",False)
+            box=zone.get_component_by_class(unreal.BoxComponent)
+            if not box:
+                raise RuntimeError("ZoneVolume box missing")
+            box.set_box_extent(unreal.Vector(w/2+200,d/2+200,200),True)
+    except Exception:
+        for actor in reversed(created):
+            sub.destroy_actor(actor)
+        raise
+    for actor in old:
+        if not sub.destroy_actor(actor):
+            raise RuntimeError("Old generated actor removal failed; inspect level before saving")
     unreal.log(f"[LB OSM] {len(plans)} blocks; {skipped} unsupported elements. Flat terrain, bounding-box buildings. Review before saving. © OpenStreetMap contributors")
 
 if __name__ == "__main__":
