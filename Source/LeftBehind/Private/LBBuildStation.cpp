@@ -19,7 +19,7 @@ ALBBuildStation::ALBBuildStation()
 bool ALBBuildStation::TryBuild(AActor* User)
 {
     auto Fail=[this](const FString& Reason){ ULBInteractionSubsystem::PushMessage(this,Reason); return false; };
-    if (!IsValid(User) || !StructureClass || MaterialId.IsNone() || MaterialCount<=0 || HalfExtent.GetMin()<=0 || !CanInteract_Implementation(User) || FVector::DistSquared(User->GetActorLocation(),GetActorLocation())>FMath::Square(300.f)) return Fail(TEXT("건설 설정 또는 접근 거리 확인"));
+    if (!IsValid(User) || !StructureClass || !StructureClass->IsChildOf(ALBBuiltStructure::StaticClass()) || MaterialId.IsNone() || MaterialCount<=0 || HalfExtent.GetMin()<=0 || !CanInteract_Implementation(User) || FVector::DistSquared(User->GetActorLocation(),GetActorLocation())>FMath::Square(300.f)) return Fail(TEXT("건설 설정 또는 접근 거리 확인"));
     auto* Inv=User->FindComponentByClass<UInventoryComponent>();
     if (!Inv || !Inv->HasItem(MaterialId,MaterialCount)) return Fail(FString::Printf(TEXT("재료 부족: %s %d개"),*MaterialId.ToString(),MaterialCount));
     FCollisionQueryParams Params; Params.AddIgnoredActor(User);
@@ -35,9 +35,10 @@ bool ALBBuildStation::TryBuild(AActor* User)
     AActor* Built=GetWorld()->SpawnActor<AActor>(StructureClass,Location,Rotation,Spawn);
     if (!Built) return Fail(TEXT("구조물 생성 실패"));
     if (!Inv->RemoveItem(MaterialId,MaterialCount)) { Built->Destroy(); return Fail(TEXT("재료 차감 실패")); }
+    CastChecked<ALBBuiltStructure>(Built)->StableId=FGuid::NewGuid();
     Built->Tags.AddUnique(TEXT("LB_PlayerBuilt"));
     ULBInteractionSubsystem::NotifyProgressChanged(this);
-    ULBInteractionSubsystem::PushMessage(this,TEXT("구조물 설치 완료 (저장 연결 전)"));
+    ULBInteractionSubsystem::PushMessage(this,TEXT("구조물 설치 완료"));
     return true;
 }
 void ALBBuildStation::Interact_Implementation(AActor* User) { TryBuild(User); }
