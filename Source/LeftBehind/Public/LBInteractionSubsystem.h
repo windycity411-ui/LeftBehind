@@ -75,7 +75,22 @@ public:
 	/** 화면에 동시에 보이는 최대 메시지 수 */
 	int32 MaxMessages = 5;
 
+    bool HasBongdamMap() const { return MapAction != nullptr; }
+    bool IsMapExpanded() const { return bExpanded; }
+    int32 MapZoom() const { return Zoom; }
+
 private:
+    bool bExpanded = false;
+    int32 Zoom = 1;
+    UPROPERTY()
+    TObjectPtr<UInputAction> MapAction;
+    UPROPERTY()
+    TObjectPtr<UInputAction> ZoomInAction;
+    UPROPERTY()
+    TObjectPtr<UInputAction> ZoomOutAction;
+    void ToggleMap();
+    void ZoomIn();
+    void ZoomOut();
 	void SetupController(APlayerController* PC);
 	void SetupPawn(APlayerController* PC, APawn* Pawn);
 	void CreateHud();

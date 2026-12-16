@@ -106,6 +106,17 @@ void ULBInteractionSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	MenuAction->ValueType = EInputActionValueType::Boolean;
 	InputContext->MapKey(MenuAction, EKeys::P);
 	InputContext->MapKey(MenuAction, EKeys::Escape);
+    if (StableMapName(InWorld.GetMapName()) == TEXT("LB_Bongdam_Blockout"))
+    {
+        MapAction = NewObject<UInputAction>(this);
+        ZoomInAction = NewObject<UInputAction>(this);
+        ZoomOutAction = NewObject<UInputAction>(this);
+        InputContext->MapKey(MapAction, EKeys::M);
+        InputContext->MapKey(ZoomInAction, EKeys::Equals);
+        InputContext->MapKey(ZoomInAction, EKeys::Add);
+        InputContext->MapKey(ZoomOutAction, EKeys::Hyphen);
+        InputContext->MapKey(ZoomOutAction, EKeys::Subtract);
+    }
 
 	CreateHud();
 
@@ -176,6 +187,12 @@ void ULBInteractionSubsystem::SetupController(APlayerController* PC)
 		EIC->BindAction(ResetAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ResetProgress);
 		EIC->BindAction(EatAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::HandleEat);
 		EIC->BindAction(MenuAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ToggleMenu);
+        if (MapAction)
+        {
+            EIC->BindAction(MapAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ToggleMap);
+            EIC->BindAction(ZoomInAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ZoomIn);
+            EIC->BindAction(ZoomOutAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ZoomOut);
+        }
 	}
 
 	if (APawn* Pawn = PC->GetPawn())
@@ -283,7 +300,8 @@ void ULBInteractionSubsystem::HandleEat()
 
 void ULBInteractionSubsystem::ToggleSkills()
 {
-	bShowSkills = !bShowSkills;
+	bExpanded = false;
+    bShowSkills = !bShowSkills;
 }
 
 void ULBInteractionSubsystem::PushMessage(const UObject* WorldContext, const FString& Message)
@@ -743,8 +761,22 @@ bool ULBInteractionSubsystem::GetSurvivalValues(float& OutHunger, float& OutEner
 
 // ───────────────────────── 일시정지 메뉴 ─────────────────────────
 
+void ULBInteractionSubsystem::ToggleMap()
+{
+    if (!IsMenuOpen() && !bShowSkills) bExpanded = !bExpanded;
+}
+void ULBInteractionSubsystem::ZoomIn()
+{
+    if (!IsMenuOpen() && !bShowSkills) Zoom = FMath::Min(8, Zoom * 2);
+}
+void ULBInteractionSubsystem::ZoomOut()
+{
+    if (!IsMenuOpen() && !bShowSkills) Zoom = FMath::Max(1, Zoom / 2);
+}
+
 void ULBInteractionSubsystem::ToggleMenu()
 {
+    if (bExpanded) { bExpanded = false; return; }
 	if (IsMenuOpen())
 	{
 		CloseMenu();
