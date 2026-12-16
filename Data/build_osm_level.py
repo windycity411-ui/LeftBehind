@@ -35,6 +35,8 @@ def build(source, regenerate=False, landmark_way_id=None):
         return any(n in ("어반센터프라자","어반센터플라자","urbancenterplaza") for n in names) or (
             tags.get("addr:housenumber") == "55" and "상리2길" in tags.get("addr:street","").replace(" ",""))
     candidates=[e["id"] for e in data["osm"]["elements"] if e["type"]=="way" and e.get("tags",{}).get("building") not in (None,"no") and landmark(e.get("tags",{}))]
+    if landmark_way_id is None and any(e["type"]=="way" and e["id"]==1230235028 for e in data["osm"]["elements"]):
+        landmark_way_id=1230235028
     if landmark_way_id is not None:
         candidates=[e["id"] for e in data["osm"]["elements"] if e["type"]=="way" and e["id"]==landmark_way_id and e.get("tags",{}).get("building") not in (None,"no")]
     if len(candidates)!=1:
