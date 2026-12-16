@@ -1,0 +1,248 @@
+﻿#include "LBInterior.h"
+#include "LBWorldStateSubsystem.h"
+#include "LBInteractionSubsystem.h"
+#include "ItemPickupActor.h"
+#include "ZoneVolume.h"
+#include "Components/BoxComponent.h"
+#include "Materials/Material.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+    struct FEntrance
+    {
+        int32 Way;
+        double X, Y, InwardYaw, Offset;
+        const TCHAR* Title;
+        const TCHAR* Supply;
+        bool Residential;
+    };
+
+    // Center in cm and signed door offset along the facade's local Y axis.
+    // Interiors are fictional. IDs and centers refer to the existing OSM blockout.
+    constexpr FEntrance Entrances[] = {
+        {1230235028, -566.85, 600.01, 180, 1640, TEXT("어반센터프라자"), TEXT("InstantNoodles"), false},
+        {1230233406, 7305.25,-2943.29, 0, -300, TEXT("아파트 202동"), TEXT("Rice"), true},
+        {1230233407, 4574.70,-8387.37,-90,-1100, TEXT("아파트 203동"), TEXT("Screwdriver"), true},
+        {1230235031, 646.63,6408.66,180,0, TEXT("토마토 메디칼 타워"), TEXT("Bandage"), false},
+        {1230235032,-4196.65,-6912.94,180,-900, TEXT("플리프라자 1"), TEXT("Vegetables"), false}
+    };
+    constexpr double Depth = 1080.;
+    constexpr double Width = 1200.;
+    constexpr double Height = 440.;
+    constexpr double DiscoverRadius = 3500.;
+}
+
+ALBInterior::ALBInterior()
+{
+    static ConstructorHelpers::FObjectFinder<UMaterial> Paint(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    Surface = Paint.Object;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Entrance")));
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickInterval = 0.2f;
+}
+
+void ALBInterior::Install(UWorld* World)
+{
+    if (!World || !World->GetMapName().EndsWith(TEXT("LB_Bongdam_Blockout"))) return;
+    if (TActorIterator<ALBInterior> Existing(World); Existing) return;
+    for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+    {
+        if (!It->ActorHasTag(TEXT("LB_OSM_GENERATED")) || It->GetActorLocation().Z < Height/2 ||
+            !It->GetActorRotation().IsNearlyZero()) continue;
+        const FVector2D Center(It->GetActorLocation());
+        const FVector2D Half = FVector2D(It->GetActorScale3D().GetAbs())*50.;
+        for (const FEntrance& E : Entrances)
+        {
+            if (!Center.Equals(FVector2D(E.X,E.Y),1.)) continue;
+            const FRotator Facing(0,E.InwardYaw,0);
+            const double HalfDepth = E.InwardYaw == -90 ? Half.Y : Half.X;
+            const double HalfWidth = E.InwardYaw == -90 ? Half.X : Half.Y;
+            if (HalfDepth*2 <= Depth || HalfWidth <= Width/2+FMath::Abs(E.Offset)) continue;
+            const FVector Door = FVector(Center,0) + Facing.RotateVector(FVector(-HalfDepth,E.Offset,0));
+            ALBInterior* Room = World->SpawnActor<ALBInterior>(Door,Facing);
+            if (!Room) continue;
+            Room->FootprintCenter = Center;
+            Room->FootprintHalf = Half;
+            Room->Title = E.Title;
+            Room->FoundKey = FName(*FString::Printf(TEXT("Bongdam.Found.%d"),E.Way));
+            Room->VisitedKey = FName(*FString::Printf(TEXT("Bongdam.Visited.%d"),E.Way));
+            if (!Room->Build(*It,E.Offset,E.Residential,FName(E.Supply),E.Way))
+            {
+                Room->Destroy();
+                continue;
+            }
+            // Keep the original transform for map drawing, never save level changes.
+            It->SetActorEnableCollision(false);
+            It->SetActorHiddenInGame(true);
+            UE_LOG(LogTemp,Display,TEXT("[LB Interior] %d door %s"),E.Way,*Door.ToString());
+            break;
+        }
+    }
+}
+
+bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResidential, FName Supply, int32 Way)
+{
+    UStaticMesh* Cube = Original->GetStaticMeshComponent()->GetStaticMesh();
+    if (!Cube || !Surface) return false;
+    const FVector Extent = Original->GetActorScale3D().GetAbs()*100.;
+    const bool bSide = FMath::Abs(GetActorForwardVector().Y)>0.5;
+    const double D = bSide ? Extent.Y : Extent.X;
+    const double W = bSide ? Extent.X : Extent.Y;
+    const double H = Extent.Z;
+    auto Tint = [&](FLinearColor Color)
+    {
+        auto* Mat = UMaterialInstanceDynamic::Create(Surface,this);
+        Mat->SetVectorParameterValue(TEXT("Color"),Color);
+        return Mat;
+    };
+    auto* Trim = Tint(bResidential ? FLinearColor(0.08f,0.34f,0.37f) : FLinearColor(0.12f,0.22f,0.29f));
+    auto* Oak = Tint(FLinearColor(0.42f,0.23f,0.11f));
+    auto* Accent = Tint(FLinearColor(0.97f,0.58f,0.12f));
+    auto Box = [&](FVector At, FVector Size, UMaterialInterface* Material = nullptr)
+    {
+        auto* Part = NewObject<UStaticMeshComponent>(this);
+        Part->SetupAttachment(RootComponent);
+        Part->SetStaticMesh(Cube);
+        Part->SetRelativeLocation(At);
+        Part->SetRelativeScale3D(Size/100.);
+        Part->SetCollisionProfileName(TEXT("BlockAll"));
+        Part->SetMaterial(0,Material ? Material : Original->GetStaticMeshComponent()->GetMaterial(0));
+        Part->RegisterComponent();
+    };
+    // X goes into the building. Leave the original ground and a clear central aisle.
+    Box({Depth/2,0,2.5},{Depth,Width,5},Tint(FLinearColor(0.15f,0.17f,0.18f)));
+    Box({D/2,-Offset,(H+Height)/2},{D,W,H-Height});
+    Box({(D+Depth)/2,-Offset,Height/2},{D-Depth,W,Height});
+    for (double Side : {-1.,1.})
+    {
+        const double Wing = W/2 - Side*Offset - Width/2;
+        Box({Depth/2,Side*(Width+Wing)/2,Height/2},{Depth,Wing,Height});
+        Box({12,Side*390,Height/2},{24,420,Height},Trim);
+        Box({-5,Side*186,155},{12,18,310},Accent);
+        Box({-15,Side*390,62},{32,410,124},Trim);
+        Box({Depth-12,Side*360,165},{24,420,330},Trim);
+    }
+    Box({12,0,375},{24,360,130},Trim);
+    Box({-5,0,308},{12,390,18},Accent);
+    Box({-54,0,342},{150,670,20},Trim);
+    Box({-128,0,342},{6,670,19},Accent);
+    Box({Depth-16,0,160},{34,280,320},Oak);
+    Box({Depth-36,85,115},{10,12,26},Accent);
+    if (bResidential)
+    {
+        // Hall bench, backrest and a bank of letter boxes.
+        Box({535,-489,35},{450,94,70},Oak);
+        Box({535,-542,94},{450,16,118},Trim);
+        for (int32 Row=0; Row<3; ++Row)
+            for (int32 Col=0; Col<5; ++Col)
+                Box({360.+Col*64,575,108.+Row*46},{60,50,42},Row==1 ? Oak : Trim);
+    }
+    else
+    {
+        for (double Y : {-510.,510.})
+        {
+            for (double X : {315.,855.}) Box({X,Y,118},{14,134,236},Trim);
+            for (double Z : {22.,94.,166.,230.}) Box({585,Y,Z},{540,132,10},Oak);
+            for (int32 I=0; I<4; ++I) Box({400.+I*95,Y,126},{64,64,54},I%2 ? Trim : Accent);
+        }
+    }
+    Box({700,170,44},{100,260,88},Trim);
+    Box({700,170,94},{116,280,12},Oak);
+    auto* Lamp = NewObject<UPointLightComponent>(this);
+    Lamp->SetupAttachment(RootComponent);
+    Lamp->SetRelativeLocation({490,0,350});
+    Lamp->SetLightColor(FLinearColor(1.f,0.78f,0.52f));
+    Lamp->SetIntensity(1150.f);
+    Lamp->SetAttenuationRadius(820.f);
+    Lamp->SetCastShadows(false);
+    Lamp->RegisterComponent();
+
+    auto* EntryLight = NewObject<UPointLightComponent>(this);
+    EntryLight->SetupAttachment(RootComponent);
+    EntryLight->SetRelativeLocation({-147,0,289});
+    EntryLight->SetLightColor(FLinearColor(1.f,0.68f,0.22f));
+    EntryLight->SetIntensity(650.f);
+    EntryLight->SetAttenuationRadius(490.f);
+    EntryLight->SetCastShadows(false);
+    EntryLight->RegisterComponent();
+
+    FActorSpawnParameters Params;
+    Params.Name = FName(*FString::Printf(TEXT("LB_Supply_%d"),Way));
+    Params.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Required_ReturnNull;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    const FVector ItemPoint = GetActorTransform().TransformPosition({700,110,112});
+    auto* Item = GetWorld()->SpawnActor<AItemPickupActor>(ItemPoint,GetActorRotation(),Params);
+    if (!Item) return false;
+    Item->ItemId = Supply;
+    Item->Count = 1;
+    if (auto* Visual = Item->FindComponentByClass<UStaticMeshComponent>())
+    {
+        Visual->SetStaticMesh(Cube);
+        Visual->SetMaterial(0,Accent);
+        Visual->SetWorldScale3D(FVector(0.32,0.32,0.24));
+    }
+    // Replace only this building's placeholder trigger with a room-sized shelter.
+    const FName ZoneId(*FString::Printf(TEXT("OSM_Building_%d"),Way));
+    for (TActorIterator<AZoneVolume> It(GetWorld()); It; ++It)
+    {
+        if (It->ZoneId!=ZoneId || !It->ActorHasTag(TEXT("LB_OSM_GENERATED"))) continue;
+        if (UBoxComponent* BoxComp = It->FindComponentByClass<UBoxComponent>())
+        {
+            It->SetActorEnableCollision(false);
+            It->ZoneName = FText::FromString(Title+TEXT(" 1층"));
+            It->Description = FText::FromString(TEXT("비와 추위를 피할 수 있습니다"));
+            It->bIndoor = true;
+            BoxComp->SetMobility(EComponentMobility::Movable);
+            It->SetActorLocationAndRotation(GetActorTransform().TransformPosition({Depth/2+55,0,Height/2}),GetActorRotation());
+            BoxComp->SetBoxExtent({Depth/2-55,Width/2-50,Height/2-10},false);
+            It->SetActorEnableCollision(true);
+        }
+        break;
+    }
+    return true;
+}
+
+bool ALBInterior::IsFound() const
+{
+    const auto* WS = ULBWorldStateSubsystem::Get(this);
+    return WS && WS->HasFlag(FoundKey);
+}
+
+bool ALBInterior::IsVisited() const
+{
+    const auto* WS = ULBWorldStateSubsystem::Get(this);
+    return WS && WS->HasFlag(VisitedKey);
+}
+
+void ALBInterior::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    auto* WS = ULBWorldStateSubsystem::Get(this);
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+    if (!WS || !Pawn || WS->HasFlag(VisitedKey)) return;
+    const FVector P = GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation());
+    if (P.Z < -30 || P.Z > Height || P.SizeSquared2D()>DiscoverRadius*DiscoverRadius) return;
+    const bool Inside = P.X>70 && P.X<Depth && FMath::Abs(P.Y)<Width/2;
+    if (!WS->HasFlag(FoundKey))
+    {
+        WS->AddFlag(FoundKey);
+        if (!Inside) ULBInteractionSubsystem::PushMessage(this,Title+TEXT(" 발견 · 노란 입구로 들어갈 수 있습니다"));
+    }
+    if (Inside)
+    {
+        WS->AddFlag(VisitedKey);
+        ULBInteractionSubsystem::PushMessage(this,Title+TEXT(" 1층에 들어왔습니다"));
+    }
+}
+
