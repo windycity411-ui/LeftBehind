@@ -76,11 +76,17 @@ public:
 	int32 MaxMessages = 5;
 
     bool HasBongdamMap() const { return MapAction != nullptr; }
-    bool IsMapExpanded() const { return bExpanded; }
+    bool IsMapExpanded() const { return ExpandedMap.IsValid(); }
+    void ToggleMap();
+    void ZoomIn();
+    void ZoomOut();
+    void SetDestination(TOptional<FVector2D> Point) { Destination = Point; }
+    TOptional<FVector2D> GetDestination() const { return Destination; }
     int32 MapZoom() const { return Zoom; }
 
 private:
-    bool bExpanded = false;
+    TSharedPtr<SWidget> ExpandedMap;
+    TOptional<FVector2D> Destination;
     int32 Zoom = 1;
     UPROPERTY()
     TObjectPtr<UInputAction> MapAction;
@@ -88,9 +94,7 @@ private:
     TObjectPtr<UInputAction> ZoomInAction;
     UPROPERTY()
     TObjectPtr<UInputAction> ZoomOutAction;
-    void ToggleMap();
-    void ZoomIn();
-    void ZoomOut();
+
 	void SetupController(APlayerController* PC);
 	void SetupPawn(APlayerController* PC, APawn* Pawn);
 	void CreateHud();

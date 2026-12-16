@@ -17,6 +17,7 @@
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "SLBHud.h"
+#include "SLBMinimap.h"
 #include "SLBPauseMenu.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Engine/World.h"
@@ -128,6 +129,7 @@ void ULBInteractionSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 void ULBInteractionSubsystem::Deinitialize()
 {
+    if (IsMapExpanded()) ToggleMap();
 	CloseMenu();
 	RemoveHud();
 	Super::Deinitialize();
@@ -300,7 +302,7 @@ void ULBInteractionSubsystem::HandleEat()
 
 void ULBInteractionSubsystem::ToggleSkills()
 {
-	bExpanded = false;
+	if (IsMapExpanded()) ToggleMap();
     bShowSkills = !bShowSkills;
 }
 
@@ -763,11 +765,32 @@ bool ULBInteractionSubsystem::GetSurvivalValues(float& OutHunger, float& OutEner
 
 void ULBInteractionSubsystem::ToggleMap()
 {
-    if (!IsMenuOpen() && !bShowSkills) bExpanded = !bExpanded;
+    UWorld* W = GetWorld();
+    UGameViewportClient* Viewport = W ? W->GetGameViewport() : nullptr;
+    APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+    if (ExpandedMap.IsValid())
+    {
+        if (Viewport) Viewport->RemoveViewportWidgetContent(ExpandedMap.ToSharedRef());
+        ExpandedMap.Reset();
+        if (PC)
+        {
+            PC->SetInputMode(FInputModeGameOnly());
+            PC->bShowMouseCursor = false;
+        }
+        return;
+    }
+    if (!PC || !Viewport || !HasBongdamMap() || IsMenuOpen() || bShowSkills || PC->bShowMouseCursor) return;
+    ExpandedMap = SNew(SLBMinimap).Source(TWeakObjectPtr<ULBInteractionSubsystem>(this)).Expanded(true);
+    Viewport->AddViewportWidgetContent(ExpandedMap.ToSharedRef(), 40);
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(ExpandedMap);
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    PC->SetInputMode(Mode);
+    PC->bShowMouseCursor = true;
 }
 void ULBInteractionSubsystem::ZoomIn()
 {
-    if (!IsMenuOpen() && !bShowSkills) Zoom = FMath::Min(8, Zoom * 2);
+    if (!IsMenuOpen() && !bShowSkills) Zoom = FMath::Min(32, Zoom * 2);
 }
 void ULBInteractionSubsystem::ZoomOut()
 {
@@ -776,7 +799,7 @@ void ULBInteractionSubsystem::ZoomOut()
 
 void ULBInteractionSubsystem::ToggleMenu()
 {
-    if (bExpanded) { bExpanded = false; return; }
+    if (IsMapExpanded()) { ToggleMap(); return; }
 	if (IsMenuOpen())
 	{
 		CloseMenu();
