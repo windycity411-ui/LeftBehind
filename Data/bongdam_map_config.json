@@ -1,0 +1,13 @@
+{
+  "origin": {
+    "lat": 37.2250815,
+    "lon": 126.9469963
+  },
+  "size_m": 1000,
+  "status": "address reference point, not surveyed building centre or entrance",
+  "sources": [
+    "https://findby.co.kr/details/18309-415934430654-st-69820a73a50871f4955f56bb",
+    "https://commercial.platformdodam.com/stores/404452",
+    "https://megojigo.com/evcharging/8576"
+  ]
+}
