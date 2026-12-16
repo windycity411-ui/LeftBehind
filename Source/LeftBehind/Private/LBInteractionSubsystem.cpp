@@ -429,8 +429,9 @@ void ULBInteractionSubsystem::SaveProgress()
     {
         if (!It->StableId.IsValid() || PlotIds.Contains(It->StableId))
         {
-            UE_LOG(LogTemp, Error, TEXT("Invalid or duplicate crop GUID: %s; save aborted"), *It->GetName());
-            return;
+            // 밭 하나의 ID 문제로 전체 진행 저장이 막히지 않도록 그 밭만 건너뜀
+            UE_LOG(LogTemp, Warning, TEXT("Invalid or duplicate crop GUID: %s; plot skipped"), *It->GetName());
+            continue;
         }
         PlotIds.Add(It->StableId);
         FLBCropPlotState State;

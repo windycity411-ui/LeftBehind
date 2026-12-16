@@ -20,6 +20,13 @@ void ALBCropPlot::OnConstruction(const FTransform& Transform)
     Super::OnConstruction(Transform);
     if (!StableId.IsValid()) StableId=FGuid::NewGuid();
 }
+#if WITH_EDITOR
+void ALBCropPlot::PostEditImport()
+{
+    Super::PostEditImport();
+    StableId=FGuid::NewGuid();
+}
+#endif
 void ALBCropPlot::RestoreCropState(bool bInPlanted, float InGrowth, float InMoisture)
 {
     bPlanted=bInPlanted;
