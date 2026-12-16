@@ -29,6 +29,15 @@ def build(source, regenerate=False):
         raise ValueError("Invalid map size")
     def xy(p):
         return to_unreal_xy(p["lat"], p["lon"], origin["lat"], origin["lon"])
+    # Identify the landmark by explicit name/address, never by nearest building alone.
+    def landmark(tags):
+        names = [str(tags.get(k,"")).replace(" ","").lower() for k in ("name","name:ko","name:en")]
+        return any(n in ("어반센터프라자","어반센터플라자","urbancenterplaza") for n in names) or (
+            tags.get("addr:housenumber") == "55" and "상리2길" in tags.get("addr:street","").replace(" ",""))
+    candidates=[e["id"] for e in data["osm"]["elements"] if e["type"]=="way" and e.get("tags",{}).get("building") not in (None,"no") and landmark(e.get("tags",{}))]
+    if len(candidates)!=1:
+        raise ValueError("Urban Center Plaza footprint not uniquely identified; verify OSM tags before building")
+    landmark_id=candidates[0]
     plans = []
     skipped = 0
     for e in data["osm"]["elements"]:
@@ -46,6 +55,8 @@ def build(source, regenerate=False):
             xs, ys = zip(*points)
             w, d = max(xs)-min(xs), max(ys)-min(ys)
             h = min(200, number(tags.get("height"), number(tags.get("building:levels"), 3)*3))*100
+            if e["id"] == landmark_id:
+                h=8*350  # provisional 3.5 m per floor, 28 m total
             if min(w,d) > 10:
                 plans.append(("Building_"+str(e["id"]), (min(xs)+max(xs))/2,
                               (min(ys)+max(ys))/2, h/2, w,d,h,0))
@@ -58,6 +69,8 @@ def build(source, regenerate=False):
                 if length > 1:
                     plans.append((f"Road_{e['id']}_{i}",(x1+x2)/2,(y1+y2)/2,2,
                                   length+width/2,width,4,math.degrees(math.atan2(dy,dx))))
+    if not any(p[0]=="Building_"+str(landmark_id) for p in plans):
+        raise ValueError("Landmark footprint is unusable")
     if not plans:
         raise ValueError("No usable OSM geometry")
     if len(plans)>20000:
@@ -113,6 +126,18 @@ def build(source, regenerate=False):
         block("Ground",0,0,-50,size*100,size*100,100,0)
         for plan in plans:
             block(*plan)
+        # Tagged lighting participates in the same rollback/rebuild lifecycle.
+        sun=mark(sub.spawn_actor_from_class(unreal.DirectionalLight,unreal.Vector(0,0,1000),unreal.Rotator(0,-45,-35)),"Sun")
+        sun_comp=sun.get_component_by_class(unreal.DirectionalLightComponent)
+        sun_comp.set_editor_property("intensity", 10000.0)
+        sun_comp.set_editor_property("atmosphere_sun_light",True)
+        sun_comp.set_editor_property("mobility",unreal.ComponentMobility.MOVABLE)
+        mark(sub.spawn_actor_from_class(unreal.SkyAtmosphere,unreal.Vector(0,0,0),unreal.Rotator()),"Atmosphere")
+        sky=mark(sub.spawn_actor_from_class(unreal.SkyLight,unreal.Vector(0,0,500),unreal.Rotator()),"SkyLight")
+        sky_comp=sky.get_component_by_class(unreal.SkyLightComponent)
+        sky_comp.set_editor_property("mobility",unreal.ComponentMobility.MOVABLE)
+        sky_comp.set_editor_property("real_time_capture",True)
+        sky_comp.set_editor_property("intensity",1.0)
         sx,sy,yaw=start
         mark(sub.spawn_actor_from_class(unreal.PlayerStart,unreal.Vector(sx,sy,120),unreal.Rotator(0,0,yaw)),"PlayerStart")
         nav=mark(sub.spawn_actor_from_class(unreal.NavMeshBoundsVolume,unreal.Vector(0,0,500),unreal.Rotator()),"Navigation")
