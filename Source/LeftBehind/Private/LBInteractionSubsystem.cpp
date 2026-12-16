@@ -33,6 +33,46 @@
 
 const FString ULBInteractionSubsystem::SaveSlotName = TEXT("LeftBehind_Slot0");
 
+namespace
+{
+    FString StableMapName(FString Name)
+    {
+        if (Name.StartsWith(TEXT("UEDPIE_")))
+        {
+            Name.RightChopInline(7);
+            int32 Separator = INDEX_NONE;
+            if (Name.FindChar(TEXT('_'), Separator))
+            {
+                Name.RightChopInline(Separator + 1);
+            }
+        }
+        return Name;
+    }
+
+    FString MapSlot(const UWorld* World)
+    {
+        return TEXT("LeftBehind_Map_") + StableMapName(World->GetMapName());
+    }
+
+    bool MatchesMap(const ULBSaveGame* Save, const UWorld* World)
+    {
+        return Save && World && StableMapName(Save->MapName) == StableMapName(World->GetMapName());
+    }
+
+    void DeleteMapProgress(UWorld* World, const FString& LegacySlot)
+    {
+        if (!World) return;
+        const FString Slot = MapSlot(World);
+        // Explicit reset must not resurrect a matching legacy save.
+        const ULBSaveGame* Legacy = Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromSlot(LegacySlot, 0));
+        if (MatchesMap(Legacy, World))
+        {
+            UGameplayStatics::DeleteGameInSlot(LegacySlot, 0);
+        }
+        UGameplayStatics::DeleteGameInSlot(Slot, 0);
+    }
+}
+
 bool ULBInteractionSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
 	const UWorld* World = Cast<UWorld>(Outer);
@@ -361,7 +401,8 @@ void ULBInteractionSubsystem::SaveProgress()
 	}
 
 	ULBSaveGame* Save = Cast<ULBSaveGame>(UGameplayStatics::CreateSaveGameObject(ULBSaveGame::StaticClass()));
-	Save->MapName = World->GetMapName();
+	if (!Save) return;
+	Save->MapName = StableMapName(World->GetMapName());
 
 	if (const USkillComponent* Skills = PlayerSkills.Get())
 	{
@@ -441,19 +482,24 @@ void ULBInteractionSubsystem::SaveProgress()
         State.Moisture=It->Moisture;
         Save->CropPlots.Add(State);
     }
-    UGameplayStatics::SaveGameToSlot(Save, SaveSlotName, 0);
+    if (!UGameplayStatics::SaveGameToSlot(Save, MapSlot(World), 0))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Map save failed: %s"), *MapSlot(World));
+    }
 }
 
 bool ULBInteractionSubsystem::LoadProgress()
 {
 	UWorld* World = GetWorld();
-	if (!World || !UGameplayStatics::DoesSaveGameExist(SaveSlotName, 0))
+	if (!World)
 	{
 		return false;
 	}
 
-	const ULBSaveGame* Save = Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlotName, 0));
-	if (!Save || Save->MapName != World->GetMapName())
+	const FString Slot = MapSlot(World);
+    const bool bHasMapSlot = UGameplayStatics::DoesSaveGameExist(Slot, 0);
+    const ULBSaveGame* Save = Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromSlot(bHasMapSlot ? Slot : SaveSlotName, 0));
+    if (!MatchesMap(Save, World))
 	{
 		return false;
 	}
@@ -571,7 +617,7 @@ bool ULBInteractionSubsystem::LoadProgress()
 
 void ULBInteractionSubsystem::ResetProgress()
 {
-	UGameplayStatics::DeleteGameInSlot(SaveSlotName, 0);
+	DeleteMapProgress(GetWorld(), SaveSlotName);
 	AddMessage(TEXT("[테스트] 저장을 지웠다. 플레이를 다시 시작하면 처음부터 시작한다."));
 }
 
@@ -765,7 +811,7 @@ void ULBInteractionSubsystem::MenuRestart()
 {
 	UWorld* World = GetWorld();
 	CloseMenu();
-	UGameplayStatics::DeleteGameInSlot(SaveSlotName, 0);
+	DeleteMapProgress(GetWorld(), SaveSlotName);
 	if (World)
 	{
 		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World)));
