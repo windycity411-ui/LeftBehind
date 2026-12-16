@@ -1,4 +1,4 @@
-"""Place a repeatable test kit in the currently open UE editor level.
+﻿"""Place a repeatable test kit in the currently open UE editor level.
 Run after C++ build and DataTable import. Review and save manually.
 Existing tagged test actors are reused, not deleted (stable actor names).
 """
@@ -77,9 +77,10 @@ def place_test_props():
         t = hit.to_tuple()
         if not t[0]:
             return None
-        # HitResult exposes impact point/normal as named editor properties.
-        point = hit.get_editor_property("impact_point")
-        normal = hit.get_editor_property("impact_normal")
+        # HitResult fields are not editor properties in UE Python; use to_tuple()
+        # (blocking_hit, initial_overlap, time, distance, location, impact_point, normal, impact_normal, ...)
+        point = t[5]
+        normal = t[7]
         if normal.z < 0.85 or abs(point.z-base.z) > 350:
             return None
         return point.z
