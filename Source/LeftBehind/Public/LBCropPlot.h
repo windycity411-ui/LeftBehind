@@ -10,6 +10,13 @@ class LEFTBEHIND_API ALBCropPlot : public AInteractableActor
     GENERATED_BODY()
 public:
     ALBCropPlot();
+    UPROPERTY(VisibleInstanceOnly, Category="Save") FGuid StableId;
+    virtual void OnConstruction(const FTransform& Transform) override;
+#if WITH_EDITOR
+    /** 에디터에서 복사·붙여넣기/Alt 드래그로 복제된 밭은 새 StableId를 받음 (PIE 복제는 해당 없음) */
+    virtual void PostEditImport() override;
+#endif
+    void RestoreCropState(bool bInPlanted, float InGrowth, float InMoisture);
     virtual void Interact_Implementation(AActor* User) override;
     UPROPERTY(EditAnywhere, Category="Farming") FName SeedId=TEXT("VegetableSeeds");
     UPROPERTY(EditAnywhere, Category="Farming") FName HarvestId=TEXT("Vegetables");

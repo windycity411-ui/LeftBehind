@@ -6,6 +6,8 @@
 #include "InventoryComponent.h"
 #include "LBDataLibrary.h"
 #include "LBSaveGame.h"
+#include "LBBuiltStructure.h"
+#include "LBCropPlot.h"
 #include "MountComponent.h"
 #include "SurvivalComponent.h"
 #include "LBWorldStateSubsystem.h"
@@ -408,7 +410,38 @@ void ULBInteractionSubsystem::SaveProgress()
 		}
 	}
 
-	UGameplayStatics::SaveGameToSlot(Save, SaveSlotName, 0);
+    Save->bHasConstructionFarmingState=true;
+    TSet<FGuid> BuiltIds;
+    for (TActorIterator<ALBBuiltStructure> It(World); It; ++It)
+    {
+        if (!It->ActorHasTag(TEXT("LB_PlayerBuilt"))) continue;
+        if (!It->StableId.IsValid() || BuiltIds.Contains(It->StableId))
+            It->StableId=FGuid::NewGuid();
+        BuiltIds.Add(It->StableId);
+        FLBBuiltStructureState State;
+        State.StableId=It->StableId;
+        State.StructureClass=FSoftClassPath(It->GetClass());
+        State.Transform=It->GetActorTransform();
+        Save->BuiltStructures.Add(State);
+    }
+    TSet<FGuid> PlotIds;
+    for (TActorIterator<ALBCropPlot> It(World); It; ++It)
+    {
+        if (!It->StableId.IsValid() || PlotIds.Contains(It->StableId))
+        {
+            // 밭 하나의 ID 문제로 전체 진행 저장이 막히지 않도록 그 밭만 건너뜀
+            UE_LOG(LogTemp, Warning, TEXT("Invalid or duplicate crop GUID: %s; plot skipped"), *It->GetName());
+            continue;
+        }
+        PlotIds.Add(It->StableId);
+        FLBCropPlotState State;
+        State.StableId=It->StableId;
+        State.bPlanted=It->bPlanted;
+        State.Growth=It->Growth;
+        State.Moisture=It->Moisture;
+        Save->CropPlots.Add(State);
+    }
+    UGameplayStatics::SaveGameToSlot(Save, SaveSlotName, 0);
 }
 
 bool ULBInteractionSubsystem::LoadProgress()
@@ -472,7 +505,68 @@ bool ULBInteractionSubsystem::LoadProgress()
 			}
 		}
 	}
-	return true;
+    if (Save->bHasConstructionFarmingState)
+    {
+        TMap<FGuid, ALBBuiltStructure*> Existing;
+        TArray<ALBBuiltStructure*> Stale;
+        for (TActorIterator<ALBBuiltStructure> It(World); It; ++It)
+        {
+            if (!It->ActorHasTag(TEXT("LB_PlayerBuilt"))) continue;
+            if (!It->StableId.IsValid() || Existing.Contains(It->StableId)) Stale.Add(*It);
+            else Existing.Add(It->StableId,*It);
+        }
+        TSet<FGuid> Restored;
+        for (const FLBBuiltStructureState& State : Save->BuiltStructures)
+        {
+            if (!State.StableId.IsValid() || Restored.Contains(State.StableId) || State.Transform.ContainsNaN()) continue;
+            UClass* Class=State.StructureClass.TryLoadClass<ALBBuiltStructure>();
+            if (!Class || Class->HasAnyClassFlags(CLASS_Abstract))
+            {
+                UE_LOG(LogTemp, Warning, TEXT("Saved structure class unavailable"));
+                continue;
+            }
+            ALBBuiltStructure* Built=Existing.FindRef(State.StableId);
+            if (Built && Built->GetClass()!=Class)
+            {
+                Stale.Add(Built);
+                Built=nullptr;
+            }
+            if (!Built)
+            {
+                FActorSpawnParameters Params;
+                Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+                Built=World->SpawnActor<ALBBuiltStructure>(Class,State.Transform,Params);
+            }
+            if (!Built) continue;
+            Built->StableId=State.StableId;
+            Built->Tags.AddUnique(TEXT("LB_PlayerBuilt"));
+            Built->SetActorTransform(State.Transform);
+            Restored.Add(State.StableId);
+        }
+        for (const auto& Pair : Existing)
+            if (!Restored.Contains(Pair.Key)) Stale.AddUnique(Pair.Value);
+        for (ALBBuiltStructure* Built : Stale)
+            if (IsValid(Built)) Built->Destroy();
+
+        TMap<FGuid, ALBCropPlot*> Plots;
+        for (TActorIterator<ALBCropPlot> It(World); It; ++It)
+        {
+            if (!It->StableId.IsValid() || Plots.Contains(It->StableId))
+            {
+                UE_LOG(LogTemp, Warning, TEXT("Invalid or duplicate crop GUID: %s"), *It->GetName());
+                continue;
+            }
+            Plots.Add(It->StableId,*It);
+            It->RestoreCropState(false,0.f,0.f);
+        }
+        for (const FLBCropPlotState& State : Save->CropPlots)
+        {
+            if (ALBCropPlot* Plot=Plots.FindRef(State.StableId))
+                Plot->RestoreCropState(State.bPlanted,State.Growth,State.Moisture);
+            else UE_LOG(LogTemp, Warning, TEXT("Saved crop plot missing: %s"), *State.StableId.ToString());
+        }
+    }
+    return true;
 }
 
 void ULBInteractionSubsystem::ResetProgress()

@@ -5,7 +5,27 @@
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
 #include "SkillTypes.h"
+#include "UObject/SoftObjectPath.h"
 #include "LBSaveGame.generated.h"
+
+USTRUCT()
+struct FLBBuiltStructureState
+{
+    GENERATED_BODY()
+    UPROPERTY() FSoftClassPath StructureClass;
+    UPROPERTY() FTransform Transform;
+    UPROPERTY() FGuid StableId;
+};
+
+USTRUCT()
+struct FLBCropPlotState
+{
+    GENERATED_BODY()
+    UPROPERTY() FGuid StableId;
+    UPROPERTY() bool bPlanted=false;
+    UPROPERTY() float Growth=0.f;
+    UPROPERTY() float Moisture=0.f;
+};
 
 UCLASS()
 class LEFTBEHIND_API ULBSaveGame : public USaveGame
@@ -48,4 +68,7 @@ public:
 	UPROPERTY() TArray<FName> Flags;
 	UPROPERTY() FName CurrentObjectiveId;
 	UPROPERTY() bool bHasObjectiveState = false;
+    UPROPERTY() bool bHasConstructionFarmingState = false;
+    UPROPERTY() TArray<FLBBuiltStructureState> BuiltStructures;
+    UPROPERTY() TArray<FLBCropPlotState> CropPlots;
 };
