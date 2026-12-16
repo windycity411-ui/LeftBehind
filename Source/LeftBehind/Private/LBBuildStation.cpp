@@ -6,6 +6,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/World.h"
+#include "Engine/OverlapResult.h"
+#include "Components/PrimitiveComponent.h"
 
 ALBBuildStation::ALBBuildStation()
 {
@@ -30,7 +32,15 @@ bool ALBBuildStation::TryBuild(AActor* User)
     const FRotator Rotation(0,User->GetActorRotation().Yaw,0);
     FCollisionQueryParams OverlapParams;
     FCollisionObjectQueryParams Objects; Objects.AddObjectTypesToQuery(ECC_WorldStatic); Objects.AddObjectTypesToQuery(ECC_WorldDynamic); Objects.AddObjectTypesToQuery(ECC_Pawn);
-    if (GetWorld()->OverlapAnyTestByObjectType(Location,Rotation.Quaternion(),Objects,FCollisionShape::MakeBox(HalfExtent),OverlapParams)) return Fail(TEXT("설치 공간이 막혀 있습니다"));
+    // 구역(ZoneVolume) 같은 트리거는 무시하고, 실제로 몸을 막는 물체만 설치 방해로 판정
+    TArray<FOverlapResult> Overlaps;
+    GetWorld()->OverlapMultiByObjectType(Overlaps,Location,Rotation.Quaternion(),Objects,FCollisionShape::MakeBox(HalfExtent),OverlapParams);
+    for (const FOverlapResult& Hit:Overlaps)
+    {
+        const UPrimitiveComponent* Comp=Hit.GetComponent();
+        if (Comp && Comp->IsCollisionEnabled() && Comp->GetCollisionResponseToChannel(ECC_Pawn)==ECR_Block)
+            return Fail(TEXT("설치 공간이 막혀 있습니다"));
+    }
     FActorSpawnParameters Spawn; Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
     AActor* Built=GetWorld()->SpawnActor<AActor>(StructureClass,Location,Rotation,Spawn);
     if (!Built) return Fail(TEXT("구조물 생성 실패"));
