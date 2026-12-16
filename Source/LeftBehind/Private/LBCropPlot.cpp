@@ -71,14 +71,14 @@ void ALBCropPlot::Interact_Implementation(AActor* User)
         bool bCouldTry=false; float Chance=0;
         const bool bSuccess=Skills->AttemptSkill(TEXT("Farming"),2,bCouldTry,Chance);
         if (!bCouldTry) return;
-        const int32 Yield=bSuccess?3:2;
+        const int32 Yield=bSuccess?9:6;
         const bool bReturnSeed=FMath::FRand()<0.5f;
         if (Inv->AddItem(HarvestId,Yield)!=Yield || (bReturnSeed && Inv->AddItem(SeedId,1)!=1)) {
             Inv->RestoreEntries(Before); Skills->RestoreSkills(SkillBefore);
             ULBInteractionSubsystem::PushMessage(this,TEXT("인벤토리 공간 부족")); return;
         }
         bPlanted=false; Growth=0; Moisture=0;
-        ULBInteractionSubsystem::PushMessage(this,TEXT("수확 완료"));
+        ULBInteractionSubsystem::PushMessage(this,FString::Printf(TEXT("수확 완료: 채소 %d개"), Yield));
     } else {
         Moisture=1.f;
         ULBInteractionSubsystem::PushMessage(this,TEXT("물을 주었습니다 (임시 무료 물주기)"));

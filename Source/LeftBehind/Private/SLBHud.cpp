@@ -1,6 +1,7 @@
 ﻿// LeftBehind - 게임 HUD (Slate)
 
 #include "SLBHud.h"
+#include "SLBMinimap.h"
 #include "LBUIStyle.h"
 #include "LBInteractionSubsystem.h"
 #include "LBWorldStateSubsystem.h"
@@ -33,7 +34,15 @@ void SLBHud::Construct(const FArguments& InArgs)
 		[ MakeStatusCard() ]
 
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 28.f, 36.f, 0.f)
-		[ MakeObjectiveCard() ]
+		[ SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight()[ MakeObjectiveCard() ]
+            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0,10)
+            [ SNew(SVerticalBox)
+                .Visibility_Lambda([this]() { return Owner.IsValid() && Owner->GetWorld() && Owner->GetWorld()->GetMapName().Contains(TEXT("LB_Bongdam_Blockout")) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+                + SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(TEXT("봉담 전체 지도 · N ↑ · OSM"))).Font(Font(12)).ColorAndOpacity(Paper) ]
+                + SVerticalBox::Slot().AutoHeight()[ SNew(SLBMinimap).World(TWeakObjectPtr<UWorld>(Owner.IsValid() ? Owner->GetWorld() : nullptr)) ]
+            ]
+        ]
 
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(36.f, 0.f, 0.f, 36.f)
 		[ MakeMessages() ]

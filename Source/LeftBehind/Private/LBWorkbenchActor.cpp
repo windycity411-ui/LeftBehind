@@ -4,6 +4,17 @@
 #include "LBInteractionSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Engine/DataTable.h"
+#include "Engine/World.h"
+#include "Engine/GameViewportClient.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Text/STextBlock.h"
 
 ALBWorkbenchActor::ALBWorkbenchActor()
 {
@@ -48,4 +59,87 @@ bool ALBWorkbenchActor::TryCraft(AActor* User)
     ULBInteractionSubsystem::PushMessage(this,bSuccess?TEXT("제작 성공"):TEXT("제작 실패: 일부 재료 손실"));
     return bSuccess;
 }
-void ALBWorkbenchActor::Interact_Implementation(AActor* User) { TryCraft(User); }
+void ALBWorkbenchActor::CloseCraftMenu()
+{
+    if (CraftMenu.IsValid())
+    {
+        if (UWorld* World = GetWorld())
+            if (UGameViewportClient* Viewport = World->GetGameViewport())
+                Viewport->RemoveViewportWidgetContent(CraftMenu.ToSharedRef());
+        CraftMenu.Reset();
+    }
+    if (APlayerController* PC = MenuController.Get())
+    {
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->bShowMouseCursor = false;
+    }
+    MenuController.Reset();
+}
+
+void ALBWorkbenchActor::EndPlay(const EEndPlayReason::Type Reason)
+{
+    CloseCraftMenu();
+    Super::EndPlay(Reason);
+}
+
+void ALBWorkbenchActor::Interact_Implementation(AActor* User)
+{
+    if (!IsValid(User) || !Recipes || !CanInteract_Implementation(User) ||
+        FVector::DistSquared(User->GetActorLocation(), GetActorLocation()) > FMath::Square(300.f)) return;
+    APawn* Pawn = Cast<APawn>(User);
+    APlayerController* PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+    UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+    if (!PC || !PC->IsLocalController() || !Viewport) return;
+    CloseCraftMenu();
+    MenuController = PC;
+    TWeakObjectPtr<ALBWorkbenchActor> Self(this);
+    TWeakObjectPtr<AActor> WeakUser(User);
+    TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
+    TArray<FName> Names = Recipes->GetRowNames();
+    Names.Sort([](const FName& A, const FName& B){ return A.ToString() < B.ToString(); });
+    for (FName Id : Names)
+    {
+        if (!Id.ToString().StartsWith(TEXT("Craft"))) continue;
+        const FRecipeRow* R = Recipes->FindRow<FRecipeRow>(Id, TEXT("CraftMenu"));
+        if (!R) continue;
+        FString Detail = FString::Printf(TEXT("%s x%d | 난이도 %d"), *R->DisplayName.ToString(), R->OutputCount, R->Difficulty);
+        for (const FInventoryEntry& Input : R->Inputs)
+            Detail += FString::Printf(TEXT("\n%s x%d"), *Input.ItemId.ToString(), Input.Count);
+        const USkillComponent* Skills = User->FindComponentByClass<USkillComponent>();
+        const bool bUnlocked = Skills && Skills->GetStage(R->SkillId) >= RequiredStage;
+        if (!bUnlocked) Detail += TEXT("\n기술 학습 필요");
+        Rows->AddSlot().AutoHeight().Padding(4)
+        [
+            SNew(SButton).IsEnabled(bUnlocked)
+            .OnClicked_Lambda([Self, WeakUser, Id]()
+            {
+                if (ALBWorkbenchActor* Workbench = Self.Get())
+                {
+                    Workbench->RecipeId = Id;
+                    Workbench->TryCraft(WeakUser.Get());
+                    Workbench->CloseCraftMenu();
+                }
+                return FReply::Handled();
+            })
+            [SNew(STextBlock).Text(FText::FromString(Detail))]
+        ];
+    }
+    TSharedRef<SWidget> Menu = SNew(SBorder).Padding(20)
+        [SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("제작 레시피 선택")))]
+            + SVerticalBox::Slot().AutoHeight().Padding(0,8)
+            [SNew(SBox).HeightOverride(320).WidthOverride(440)[SNew(SScrollBox)+SScrollBox::Slot()[Rows]]]
+            + SVerticalBox::Slot().AutoHeight()
+            [SNew(SButton).Text(FText::FromString(TEXT("닫기"))).OnClicked_Lambda([Self]()
+            {
+                if (ALBWorkbenchActor* Workbench = Self.Get()) Workbench->CloseCraftMenu();
+                return FReply::Handled();
+            })]
+        ];
+    CraftMenu = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)[Menu];
+    Viewport->AddViewportWidgetContent(CraftMenu.ToSharedRef(), 60);
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(CraftMenu);
+    PC->SetInputMode(Mode);
+    PC->bShowMouseCursor = true;
+}
