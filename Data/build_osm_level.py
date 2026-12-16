@@ -133,7 +133,7 @@ def build(source, regenerate=False, landmark_way_id=None):
         # Tagged lighting participates in the same rollback/rebuild lifecycle.
         sun=mark(sub.spawn_actor_from_class(unreal.DirectionalLight,unreal.Vector(0,0,1000),unreal.Rotator(roll=0,pitch=-45,yaw=-35)),"Sun")
         sun_comp=sun.get_component_by_class(unreal.DirectionalLightComponent)
-        sun_comp.set_editor_property("intensity", 10000.0)
+        sun_comp.set_editor_property("intensity", 10.0)
         sun_comp.set_editor_property("atmosphere_sun_light",True)
         sun_comp.set_editor_property("mobility",unreal.ComponentMobility.MOVABLE)
         mark(sub.spawn_actor_from_class(unreal.SkyAtmosphere,unreal.Vector(0,0,0),unreal.Rotator()),"Atmosphere")
