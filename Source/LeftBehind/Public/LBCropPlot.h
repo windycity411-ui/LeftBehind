@@ -10,6 +10,9 @@ class LEFTBEHIND_API ALBCropPlot : public AInteractableActor
     GENERATED_BODY()
 public:
     ALBCropPlot();
+    UPROPERTY(VisibleInstanceOnly, Category="Save") FGuid StableId;
+    virtual void OnConstruction(const FTransform& Transform) override;
+    void RestoreCropState(bool bInPlanted, float InGrowth, float InMoisture);
     virtual void Interact_Implementation(AActor* User) override;
     UPROPERTY(EditAnywhere, Category="Farming") FName SeedId=TEXT("VegetableSeeds");
     UPROPERTY(EditAnywhere, Category="Farming") FName HarvestId=TEXT("Vegetables");
