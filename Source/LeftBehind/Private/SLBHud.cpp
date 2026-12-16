@@ -38,9 +38,10 @@ void SLBHud::Construct(const FArguments& InArgs)
             + SVerticalBox::Slot().AutoHeight()[ MakeObjectiveCard() ]
             + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0,10)
             [ SNew(SVerticalBox)
-                .Visibility_Lambda([this]() { return Owner.IsValid() && Owner->GetWorld() && Owner->GetWorld()->GetMapName().Contains(TEXT("LB_Bongdam_Blockout")) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-                + SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(TEXT("봉담 전체 지도 · N ↑ · OSM"))).Font(Font(12)).ColorAndOpacity(Paper) ]
-                + SVerticalBox::Slot().AutoHeight()[ SNew(SLBMinimap).World(TWeakObjectPtr<UWorld>(Owner.IsValid() ? Owner->GetWorld() : nullptr)) ]
+                .Visibility_Lambda([this]() { return Owner.IsValid() && Owner->HasBongdamMap() && !Owner->IsMapExpanded() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+                + SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(TEXT("봉담  N ↑   M 지도   + / − 확대·축소"))).Font(Font(12)).ColorAndOpacity(Paper) ]
+                + SVerticalBox::Slot().AutoHeight()[ SNew(SLBMinimap).Source(Owner) ]
+                + SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(TEXT("© OpenStreetMap contributors"))).Font(Font(10)).ColorAndOpacity(Paper) ]
             ]
         ]
 
@@ -52,6 +53,22 @@ void SLBHud::Construct(const FArguments& InArgs)
 
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[ MakeJournal() ]
+
+        + SOverlay::Slot()
+        [ SNew(SBorder)
+            .Visibility_Lambda([this]() { return Owner.IsValid() && Owner->IsMapExpanded() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+            .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+            .BorderBackgroundColor(FLinearColor(0.01f,0.02f,0.03f,0.96f))
+            .Padding(24)
+            [ SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                [ SNew(STextBlock).Font(Font(16)).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("봉담   N ↑     %d×     + / − 확대·축소     M 닫기"), Owner.IsValid() ? Owner->MapZoom() : 1)); }) ]
+                + SVerticalBox::Slot().FillHeight(1).Padding(0,12)
+                [ SNew(SLBMinimap).Source(Owner) ]
+                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                [ SNew(STextBlock).Font(Font(12)).Text(FText::FromString(TEXT("노란 화살표  내 위치     ·     © OpenStreetMap contributors"))) ]
+            ]
+        ]
 
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[ MakeLetter() ]
