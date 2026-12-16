@@ -191,6 +191,21 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
         Visual->SetMaterial(0,Accent);
         Visual->SetWorldScale3D(FVector(0.32,0.32,0.24));
     }
+    // The counter lip can stop the visibility sweep before it reaches the small box.
+    // Give only this supply a query surface. MarkConsumed disables it with the pickup.
+    auto* Target = NewObject<UBoxComponent>(Item,TEXT("CounterTarget"));
+    Target->SetupAttachment(Item->GetRootComponent());
+    Target->SetAbsolute(false,false,true);
+    Target->SetBoxExtent(FVector(82,172,87));
+    Target->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Target->SetCollisionObjectType(ECC_WorldDynamic);
+    Target->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Target->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    Target->SetGenerateOverlapEvents(false);
+    Target->SetCanEverAffectNavigation(false);
+    Target->RegisterComponent();
+    Target->SetWorldLocation(GetActorTransform().TransformPosition({700,145,108}));
+
     // Replace only this building's placeholder trigger with a room-sized shelter.
     const FName ZoneId(*FString::Printf(TEXT("OSM_Building_%d"),Way));
     for (TActorIterator<AZoneVolume> It(GetWorld()); It; ++It)
