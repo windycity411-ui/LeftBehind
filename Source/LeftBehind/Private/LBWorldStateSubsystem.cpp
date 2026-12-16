@@ -11,6 +11,7 @@
 #include "ZoneVolume.h"
 #include "Engine/World.h"
 #include "Engine/DirectionalLight.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/LightComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -36,6 +37,21 @@ void ULBWorldStateSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	for (TActorIterator<ADirectionalLight> It(&InWorld); It; ++It)
 	{
 		Sun = *It;
+		if (InWorld.GetMapName().EndsWith(TEXT("LB_Bongdam_Blockout")) && It->ActorHasTag(TEXT("LB_OSM_GENERATED")))
+		{
+			// Keep the saved blockout unchanged. The sun owns this runtime-only light.
+			auto* Moon = NewObject<UDirectionalLightComponent>(*It, NAME_None, RF_Transient);
+			Moon->SetMobility(EComponentMobility::Movable);
+			Moon->SetCastShadows(false);
+			Moon->SetForwardShadingPriority(1);
+			Moon->SetAtmosphereSunLight(true);
+			Moon->SetAtmosphereSunLightIndex(1);
+			Moon->SetLightColor(FLinearColor(0.34f, 0.56f, 1.f));
+			Moon->SetIntensity(0.f);
+			Moon->SetWorldRotation(FRotator(-52.f, -125.f, 0.f));
+			Moon->RegisterComponent();
+			Moonlight = Moon;
+		}
 		break;
 	}
 	UpdateSun();
@@ -96,6 +112,12 @@ void ULBWorldStateSubsystem::AdvanceHours(float Hours)
 
 void ULBWorldStateSubsystem::UpdateSun()
 {
+	if (UDirectionalLightComponent* Moon = Moonlight.Get())
+	{
+		// Fade in before the sun reaches the horizon, fade out after dawn.
+		const float Night = FMath::SmoothStep(4.75f, 6.f, FMath::Abs(Hour - 12.f));
+		Moon->SetIntensity(0.055f * Night);
+	}
 	if (ADirectionalLight* Light = Sun.Get())
 	{
 		// 6시 지평선(0) → 12시 머리 위(-90) → 18시 반대편 지평선(-180), 밤에는 지평선 아래
