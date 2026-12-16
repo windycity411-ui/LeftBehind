@@ -3,3 +3,5 @@ CookedRice,밥,Cooking,2,"((ItemId=""Rice"",Count=1))",CookedRice,1,BurntRice,1
 NoodleSoup,라면국,Cooking,1,"((ItemId=""InstantNoodles"",Count=1))",NoodleSoup,1,,0
 VeggieSoup,채소국,Cooking,3,"((ItemId=""Vegetables"",Count=1),(ItemId=""Rice"",Count=1))",VeggieSoup,1,BurntRice,1
 CraftPlank,나무판자,Welding,1,"((ItemId=""ScrapWood"",Count=2))",WoodPlank,2,,0
+CraftPlankBatch,나무판자 묶음,Welding,2,"((ItemId=""ScrapWood"",Count=4))",WoodPlank,5,,0
+CraftSeeds,채소 씨앗 선별,Farming,2,"((ItemId=""Vegetables"",Count=2))",VegetableSeeds,3,,0
