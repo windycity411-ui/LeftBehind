@@ -113,6 +113,7 @@ private:
 	TArray<TWeakObjectPtr<ACampfireActor>> Campfires;
 	TWeakObjectPtr<AZoneVolume> CurrentZone;
 	TWeakObjectPtr<class ADirectionalLight> Sun;
+	TWeakObjectPtr<class UDirectionalLightComponent> Moonlight;
 
 	FText LetterTitle;
 	FText LetterBody;
