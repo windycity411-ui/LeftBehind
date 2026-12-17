@@ -2,6 +2,7 @@
 #include "LBWorldStateSubsystem.h"
 #include "LBInteractionSubsystem.h"
 #include "ItemPickupActor.h"
+#include "BedActor.h"
 #include "ZoneVolume.h"
 #include "Components/BoxComponent.h"
 #include "Materials/Material.h"
@@ -210,6 +211,37 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     Target->RegisterComponent();
     Target->SetWorldLocation(GetActorTransform().TransformPosition({700,145,108}));
 
+    if (bHome)
+    {
+        // Use the existing west-side bench as a cot. Keep the central aisle clear.
+        const FVector At = GetActorTransform().TransformPosition({535,-489,76});
+        FActorSpawnParameters BedParams;
+        BedParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto* Cot = GetWorld()->SpawnActor<ABedActor>(At,GetActorRotation(),BedParams);
+        if (!Cot)
+        {
+            Item->Destroy();
+            return false;
+        }
+        Cot->Tags.AddUnique(TEXT("LB_HomeCot"));
+        auto* Pad = Cot->FindComponentByClass<UStaticMeshComponent>();
+        Pad->SetStaticMesh(Cube);
+        Pad->SetWorldScale3D(FVector(2.15,0.88,0.12));
+        Pad->SetMaterial(0,Tint(FLinearColor(0.12f,0.62f,0.48f)));
+        Pad->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        auto* Aim = NewObject<UBoxComponent>(Cot,TEXT("CotTarget"));
+        Aim->SetupAttachment(Cot->GetRootComponent());
+        Aim->SetAbsolute(false,false,true);
+        Aim->SetBoxExtent(FVector(112,61,65));
+        Aim->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Aim->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Aim->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Aim->SetGenerateOverlapEvents(false);
+        Aim->SetCanEverAffectNavigation(false);
+        Aim->RegisterComponent();
+        Aim->SetWorldLocation(At+FVector(0,0,42));
+    }
+
     // Replace only this building's placeholder trigger with a room-sized shelter.
     const FName ZoneId(*FString::Printf(TEXT("OSM_Building_%d"),Way));
     for (TActorIterator<AZoneVolume> It(GetWorld()); It; ++It)
@@ -274,6 +306,11 @@ void ALBInterior::Tick(float DeltaSeconds)
         WS->AddFlag(VisitedKey);
         const FString Status = HasSupplies() ? TEXT(" · 노란 상자 E 수색") : TEXT(" · 이미 수색한 곳입니다");
         ULBInteractionSubsystem::PushMessage(this,Title+Status);
+        if (bHome)
+        {
+            ULBInteractionSubsystem::PushMessage(this,TEXT("202동 · F 식사 · 19시 이후 녹색 매트 E 취침"));
+            ULBInteractionSubsystem::NotifyProgressChanged(this);
+        }
     }
 }
 
