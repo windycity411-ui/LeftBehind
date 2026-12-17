@@ -3,6 +3,7 @@
 #include "ItemPickupActor.h"
 #include "InventoryComponent.h"
 #include "LBDataLibrary.h"
+#include "SkillComponent.h"
 #include "LBInteractionSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 
@@ -49,6 +50,17 @@ void AItemPickupActor::Interact_Implementation(AActor* InstigatorActor)
 	if (Count <= 0)
 	{
 		MarkConsumed();
+        if (auto* Skills = InstigatorActor->FindComponentByClass<USkillComponent>())
+        {
+            // Apply the skill held before this pickup. Never duplicate tools or quest items.
+            const int32 Extra = Skills->SearchBonus();
+            if (Extra && (ItemId == TEXT("Rice") || ItemId == TEXT("Vegetables") || ItemId == TEXT("InstantNoodles")))
+            {
+                const int32 Bonus = Inventory->AddItem(ItemId, Extra);
+                ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("수색 · %s 추가 %d/%d개"), *Name, Bonus, Extra));
+            }
+            Skills->RecordSearch();
+        }
 	}
 	else
 	{

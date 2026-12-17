@@ -282,7 +282,7 @@ TSharedRef<SWidget> SLBHud::MakeSkillRow(int32 Index)
 	TWeakObjectPtr<ULBInteractionSubsystem> W = Owner;
 	auto Get = [W, Index](FText& N, FText& S, float& P, FText& D) { return W.IsValid() && W->GetSkillInfo(Index, N, S, P, D); };
 
-	return SNew(SBorder).BorderImage(&Brushes().Slot).Padding(FMargin(12.f, 8.f))
+	return SNew(SBorder).BorderImage(&Brushes().Slot).Padding(FMargin(12.f, 5.f))
 	.Visibility_Lambda([Get]() { FText N, S, D; float P; return Get(N, S, P, D) ? EVisibility::Visible : EVisibility::Collapsed; })
 	[
 		SNew(SVerticalBox)
@@ -377,7 +377,7 @@ TSharedRef<SWidget> SLBHud::MakeJournal()
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
 				[
-					SNew(STextBlock).Font(Font(18, "Bold")).ColorAndOpacity(Paper).Text(NSLOCTEXT("LeftBehind", "UISkills", "내가 배운 것들"))
+					SNew(STextBlock).Font(Font(18, "Bold")).ColorAndOpacity(Paper).Text(NSLOCTEXT("LeftBehind", "UISkills", "기술과 숙련도"))
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[

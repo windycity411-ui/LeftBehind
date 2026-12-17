@@ -127,7 +127,9 @@ void ACampfireActor::Interact_Implementation(AActor* User)
         const bool Ready = LBRecipeDetails::Describe(Pair.Value, *Bag, Detail);
         if (Detail.IsEmpty()) continue;
         const bool Learned = Skills->GetStage(Pair.Value.SkillId) != ESkillStage::Unknown;
-        if (!Learned) Detail += TEXT("\n요리 기록 학습 필요");
+        const auto* Survival = User->FindComponentByClass<USurvivalComponent>();
+        const int32 Penalty = Survival ? Survival->GetDifficultyPenalty() : 0;
+        Detail += TEXT("\n") + Skills->ActionHint(Pair.Value.SkillId, Pair.Value.Difficulty + Penalty, ESkillStage::Studied);
         AddChoice(Pair.Key, Detail, Ready && Learned);
     }
     TSharedRef<SButton> Close = SNew(SButton).Text(FText::FromString(TEXT("닫기")))

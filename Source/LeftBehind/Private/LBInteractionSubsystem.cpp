@@ -63,17 +63,17 @@ namespace
         return Save && World && StableMapName(Save->MapName) == StableMapName(World->GetMapName());
     }
 
-    void DeleteMapProgress(UWorld* World, const FString& LegacySlot)
+    bool DeleteMapProgress(UWorld* World, const FString& LegacySlot)
     {
-        if (!World) return;
+        if (!World) return false;
         const FString Slot = MapSlot(World);
         // Explicit reset must not resurrect a matching legacy save.
         const ULBSaveGame* Legacy = Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromSlot(LegacySlot, 0));
         if (MatchesMap(Legacy, World))
         {
-            UGameplayStatics::DeleteGameInSlot(LegacySlot, 0);
+            if (!UGameplayStatics::DeleteGameInSlot(LegacySlot, 0)) return false;
         }
-        UGameplayStatics::DeleteGameInSlot(Slot, 0);
+        return !UGameplayStatics::DoesSaveGameExist(Slot, 0) || UGameplayStatics::DeleteGameInSlot(Slot, 0);
     }
 }
 
@@ -280,11 +280,17 @@ void ULBInteractionSubsystem::SetupPawn(APlayerController* PC, APawn* Pawn)
         }
 		if (LoadProgress())
 		{
-			AddMessage(TEXT("이어하기: 지난번 기억이 돌아왔다. (F8: 처음부터)"));
+			AddMessage(TEXT("이어하기: 지난번 기억이 돌아왔다. (P 메뉴에서 새 게임)"));
 		}
 		else
 		{
-			if (!bSlotReadFailed) AddMessage(TEXT("어른들이 모두 사라진 지 석 달째. 오늘은 밖으로 나가 보기로 했다."));
+			if (!bSlotReadFailed)
+            {
+                RunLayout.Generate(GetWorld());
+                RunLayout.Apply(GetWorld());
+                AddMessage(TEXT("새 회차 · Tab에서 기술을 익히는 방법을 확인하세요."));
+                NotifyProgressChanged(this);
+            }
 		}
 	}
 
@@ -436,6 +442,7 @@ void ULBInteractionSubsystem::SaveProgress()
 bool ULBInteractionSubsystem::TrySaveProgress()
 {
     UWorld* World = GetWorld();
+    if (bRestartPending || !bLoadedOnce) return false;
     if (!World || !PlayerInventory.IsValid() || !PlayerSkills.IsValid() || bSlotReadFailed)
     {
         AddMessage(TEXT("저장 불가 · 플레이어 또는 기존 저장 파일을 확인하세요."));
@@ -449,6 +456,7 @@ bool ULBInteractionSubsystem::TrySaveProgress()
         return false;
     }
 	Save->MapName = StableMapName(World->GetMapName());
+    Save->RunLayout = RunLayout;
     if (HasBongdamMap())
     {
         Save->HomeWay = HomeWay;
@@ -561,6 +569,9 @@ bool ULBInteractionSubsystem::LoadProgress()
     if (bSlotReadFailed)
         AddMessage(TEXT("기존 맵 저장 파일을 읽지 못해 덮어쓰기를 차단했습니다."));
     if (!MatchesMap(Save, World)) return false;
+    // Restore item identities and initial quantities BEFORE applying stock/consumption.
+    RunLayout = Save->RunLayout;
+    RunLayout.Apply(World);
     if (HasBongdamMap())
     {
         HomeLocker = Save->HomeLocker;
@@ -689,8 +700,9 @@ bool ULBInteractionSubsystem::LoadProgress()
 
 void ULBInteractionSubsystem::ResetProgress()
 {
-	DeleteMapProgress(GetWorld(), SaveSlotName);
-	AddMessage(TEXT("[테스트] 저장을 지웠다. 플레이를 다시 시작하면 처음부터 시작한다."));
+	// A single key press must never erase a run. Use the menu's existing confirmation.
+    if (!IsMenuOpen()) ToggleMenu();
+    AddMessage(TEXT("처음부터 시작하려면 메뉴에서 ‘처음부터’를 두 번 선택하세요."));
 }
 
 // ───────────────────────── UI 데이터 ─────────────────────────
@@ -723,28 +735,7 @@ bool ULBInteractionSubsystem::GetSkillInfo(int32 Index, FText& OutName, FText& O
 	{
 		return false;
 	}
-	const TArray<FSkillProgress> All = Skills->GetSkills();
-	if (!All.IsValidIndex(Index))
-	{
-		return false;
-	}
-	const FSkillProgress& P = All[Index];
-	FSkillRow Row;
-	OutName = ULBDataLibrary::GetSkill(P.SkillId, Row) ? Row.DisplayName : P.DisplayName;
-	const ESkillStage Stage = Skills->GetStage(P.SkillId);
-	OutStage = USkillComponent::GetStageText(Stage);
-
-	switch (Stage)
-	{
-	case ESkillStage::Studied:  OutProgress = 0.f; break;
-	case ESkillStage::Tried:    OutProgress = FMath::Clamp(static_cast<float>(P.Practice) / Skills->FamiliarPractice, 0.f, 0.95f); break;
-	case ESkillStage::Familiar: OutProgress = FMath::Clamp(static_cast<float>(P.Practice - Skills->FamiliarPractice) / FMath::Max(Skills->ProficientPractice - Skills->FamiliarPractice, 1), 0.f, 1.f); break;
-	case ESkillStage::Proficient: OutProgress = 1.f; break;
-	default: OutProgress = 0.f; break;
-	}
-
-	OutDetail = FText::FromString(FString::Printf(TEXT("지식 %d · 연습 %d · 성공 %d"), P.Knowledge, P.Practice, P.Successes));
-	return true;
+	return Skills->DescribeSkill(Index, OutName, OutStage, OutProgress, OutDetail);
 }
 
 bool ULBInteractionSubsystem::GetInventorySlot(int32 Index, FText& OutName, int32& OutCount, FLinearColor& OutColor) const
@@ -920,11 +911,15 @@ void ULBInteractionSubsystem::MenuRestart()
 {
 	UWorld* World = GetWorld();
 	CloseMenu();
-	DeleteMapProgress(GetWorld(), SaveSlotName);
-	if (World)
-	{
-		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World)));
-	}
+	if (bRestartPending || !World) return;
+    if (!DeleteMapProgress(World, SaveSlotName))
+    {
+        AddMessage(TEXT("기존 회차 초기화 실패 · 새 게임을 중단했습니다."));
+        return;
+    }
+    // A queued autosave on the outgoing world must not resurrect this run.
+    bRestartPending = true;
+    UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World)));
 }
 
 void ULBInteractionSubsystem::MenuQuit()

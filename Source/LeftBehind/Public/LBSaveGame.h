@@ -6,6 +6,7 @@
 #include "GameFramework/SaveGame.h"
 #include "SkillTypes.h"
 #include "UObject/SoftObjectPath.h"
+#include "LBRunLayout.h"
 #include "LBSaveGame.generated.h"
 
 USTRUCT()
@@ -38,6 +39,7 @@ public:
 
 	UPROPERTY()
 	FString MapName;
+    UPROPERTY() FLBRunLayout RunLayout;
 
 	UPROPERTY()
 	FTransform PlayerTransform;

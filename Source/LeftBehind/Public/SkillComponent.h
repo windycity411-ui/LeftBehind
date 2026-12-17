@@ -55,6 +55,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill|Tuning")
 	int32 ProficientPractice = 15;
 
+    void RecordSearch();
+    int32 SearchBonus() const;
+    bool DescribeSkill(int32 Index, FText& Name, FText& Stage, float& Progress, FText& Detail) const;
+    FString ActionHint(FName Id, int32 Difficulty, ESkillStage Required) const;
+
 private:
 	FSkillProgress* Find(FName SkillId);
 	const FSkillProgress* Find(FName SkillId) const;

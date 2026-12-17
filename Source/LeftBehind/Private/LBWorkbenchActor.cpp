@@ -16,6 +16,14 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Text/STextBlock.h"
 
+namespace
+{
+    ESkillStage CraftStage(FName Id, ESkillStage Base)
+    {
+        return Id == TEXT("CraftPlankBatch") && Base < ESkillStage::Familiar ? ESkillStage::Familiar : Base;
+    }
+}
+
 ALBWorkbenchActor::ALBWorkbenchActor()
 {
     InteractionText=FText::FromString(TEXT("작업대 제작"));
@@ -33,7 +41,7 @@ bool ALBWorkbenchActor::TryCraft(AActor* User)
     auto* Inv=User->FindComponentByClass<UInventoryComponent>();
     auto* Skills=User->FindComponentByClass<USkillComponent>();
     const auto* R=Recipes->FindRow<FRecipeRow>(RecipeId,TEXT("Workbench"));
-    if (!Inv || !Skills || !R || R->OutputItemId.IsNone() || R->OutputCount<=0 || R->Inputs.IsEmpty() || Skills->GetStage(R->SkillId)<RequiredStage || Skills->GetStage(R->SkillId)==ESkillStage::Unknown) return Fail(TEXT("레시피 또는 숙련 조건 부족"));
+    if (!Inv || !Skills || !R || R->OutputItemId.IsNone() || R->OutputCount<=0 || R->Inputs.IsEmpty() || Skills->GetStage(R->SkillId)<CraftStage(RecipeId, RequiredStage) || Skills->GetStage(R->SkillId)==ESkillStage::Unknown) return Fail(TEXT("레시피 또는 숙련 조건 부족"));
     TMap<FName,int32> Costs;
     if (!RecipeId.ToString().StartsWith(TEXT("Craft")) || !LBRecipeDetails::Costs(*R, Costs)) return false;
     for (const auto& C:Costs) if (!Inv->HasItem(C.Key,C.Value)) return Fail(FString::Printf(TEXT("재료 부족: %s %d개 필요"),*C.Key.ToString(),C.Value));
@@ -105,8 +113,10 @@ void ALBWorkbenchActor::Interact_Implementation(AActor* User)
         const bool bReady = LBRecipeDetails::Describe(*R, *Bag, Detail);
         if (Detail.IsEmpty()) continue;
         const USkillComponent* Skills = User->FindComponentByClass<USkillComponent>();
-        const bool bUnlocked = Skills && Skills->GetStage(R->SkillId) >= RequiredStage;
-        if (!bUnlocked) Detail += TEXT("\n기술 학습 필요");
+        const auto Need = CraftStage(Id, RequiredStage);
+        const bool bUnlocked = Skills && Skills->GetStage(R->SkillId) != ESkillStage::Unknown &&
+            Skills->GetStage(R->SkillId) >= Need;
+        if (Skills) Detail += TEXT("\n") + Skills->ActionHint(R->SkillId, R->Difficulty, Need);
         Rows->AddSlot().AutoHeight().Padding(4)
         [
             SNew(SButton).IsEnabled(bUnlocked && bReady)

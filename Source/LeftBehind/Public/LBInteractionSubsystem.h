@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "SkillTypes.h"
+#include "LBRunLayout.h"
 #include "LBInteractionSubsystem.generated.h"
 
 class APlayerController;
@@ -46,7 +47,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LeftBehind|Save")
 	bool LoadProgress();
 
-	/** 저장 삭제 (테스트용, F8) */
+	/** 새 게임 확인 메뉴 열기 (F8) */
 	UFUNCTION(BlueprintCallable, Category = "LeftBehind|Save")
 	void ResetProgress();
 
@@ -119,6 +120,8 @@ private:
     void RequestReturn();
     bool TrySaveProgress();
     bool bSlotReadFailed = false;
+    FLBRunLayout RunLayout;
+    bool bRestartPending = false;
     TSharedPtr<SWidget> ExpandedMap;
     TOptional<FVector2D> Destination;
     int32 Zoom = 1;

@@ -2,6 +2,7 @@
 #include "InventoryComponent.h"
 #include "LBHarvestRules.h"
 #include "GameFramework/Pawn.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Engine/StaticMesh.h"
@@ -94,7 +95,14 @@ FText ALBCropPlot::GetInteractionText_Implementation() const
 {
     if (!bPlanted) return FText::FromString(TEXT("E 채소 심기 · Shift+E 볍씨 심기"));
     const TCHAR* Crop = IsRice() ? TEXT("밭벼") : TEXT("채소");
-    if (Growth>=1.f) return FText::FromString(FString::Printf(TEXT("%s 수확하기"), Crop));
+    if (Growth>=1.f)
+    {
+        const auto* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+        const auto* Pawn = PC ? PC->GetPawn() : nullptr;
+        const auto* Skills = Pawn ? Pawn->FindComponentByClass<USkillComponent>() : nullptr;
+        const FString Hint = Skills ? Skills->ActionHint(TEXT("Farming"), 2, ESkillStage::Studied) : FString();
+        return FText::FromString(FString::Printf(TEXT("%s 수확 · %s"), Crop, *Hint));
+    }
     return FText::FromString(FString::Printf(TEXT("%s 성장 %d%% · 수분 %d%% · 급수 1개"), Crop,
         FMath::FloorToInt(Growth*100.f), FMath::RoundToInt(Moisture*100.f)));
 }

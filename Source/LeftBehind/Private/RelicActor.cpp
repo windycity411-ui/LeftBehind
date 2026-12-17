@@ -44,6 +44,7 @@ FText ARelicActor::GetInteractionText_Implementation() const
 
 void ARelicActor::Interact_Implementation(AActor* InstigatorActor)
 {
+    if (!IsValid(InstigatorActor) || bConsumed || !bInteractionEnabled) return;
 	const FRelicRow Data = GetRelicData();
 	ULBWorldStateSubsystem* WS = ULBWorldStateSubsystem::Get(this);
 
@@ -53,6 +54,22 @@ void ARelicActor::Interact_Implementation(AActor* InstigatorActor)
 		ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("%s — 전원 버튼을 눌러도 반응이 없다. 전기가 필요하다."), *Data.DisplayName.ToString()));
 		return;
 	}
+
+    // A full bag must not destroy the only seed packet or award repeat knowledge.
+    if (!Data.GrantItemId.IsNone() && Data.GrantItemCount > 0)
+    {
+        auto* Bag = InstigatorActor->FindComponentByClass<UInventoryComponent>();
+        if (!Bag) return;
+        const auto Before = Bag->GetEntries();
+        if (Bag->AddItem(Data.GrantItemId, Data.GrantItemCount) != Data.GrantItemCount)
+        {
+            Bag->RestoreEntries(Before);
+            ULBInteractionSubsystem::PushMessage(this, TEXT("가방에 여유 공간을 만든 후 다시 살펴보세요."));
+            return;
+        }
+        ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("[획득] %s x%d"),
+            *ULBDataLibrary::GetItemName(Data.GrantItemId).ToString(), Data.GrantItemCount));
+    }
 
 	if (!Data.Description.IsEmpty())
 	{
@@ -71,20 +88,6 @@ void ARelicActor::Interact_Implementation(AActor* InstigatorActor)
 			ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("[배움] %s +%d  →  %s"),
 				*SkillName.ToString(), Data.Knowledge,
 				*USkillComponent::GetStageText(Skills->GetStage(Data.SkillId)).ToString()));
-		}
-	}
-
-	// 도구 유물: 인벤토리에 추가
-	if (!Data.GrantItemId.IsNone() && Data.GrantItemCount > 0)
-	{
-		if (UInventoryComponent* Inventory = InstigatorActor ? InstigatorActor->FindComponentByClass<UInventoryComponent>() : nullptr)
-		{
-			const int32 Added = Inventory->AddItem(Data.GrantItemId, Data.GrantItemCount);
-			if (Added > 0)
-			{
-				ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("[획득] %s x%d"),
-					*ULBDataLibrary::GetItemName(Data.GrantItemId).ToString(), Added));
-			}
 		}
 	}
 
