@@ -46,7 +46,36 @@ public:
         if (Key == EKeys::Equals || Key == EKeys::Add) Source->ZoomIn();
         if (Key == EKeys::Hyphen || Key == EKeys::Subtract) Source->ZoomOut();
         if (Key == EKeys::SpaceBar) Pan.Reset();
-        if (Key == EKeys::Delete) Source->SetDestination({});
+        // Route to an actual entrance, even before the first discovery scan.
+        if ((Key == EKeys::H || Key == EKeys::J) && !E.IsRepeat())
+        {
+            const bool Home = Key == EKeys::H;
+            double Best = TNumericLimits<double>::Max();
+            TOptional<FVector2D> Door;
+            if (UWorld* W = MapWorld.Get())
+            {
+                const FVector2D From = PlayerXY();
+                for (TActorIterator<ALBInterior> It(W); It; ++It)
+                {
+                    if (Home ? !It->bHome : !(It->bShop && It->HasSupplies())) continue;
+                    const FVector2D Point(It->GetActorLocation());
+                    const double Distance = (Point - From).SizeSquared();
+                    if (Distance < Best)
+                    {
+                        Best = Distance;
+                        Door = Point;
+                    }
+                }
+            }
+            if (Door.IsSet())
+            {
+                Source->SetDestination(Door);
+                Pan.Reset();
+                RouteHint = Home ? TEXT("202동 입구 지정") : TEXT("물자가 남은 상가 입구 지정");
+            }
+            else RouteHint = Home ? TEXT("202동 입구 없음") : TEXT("수색할 상가 없음");
+        }
+        if (Key == EKeys::Delete) { Source->SetDestination({}); RouteHint.Reset(); }
         return FReply::Handled();
     }
     virtual FReply OnMouseWheel(const FGeometry& G, const FPointerEvent& E) override
@@ -71,7 +100,7 @@ public:
         if (E.GetEffectingButton() == EKeys::RightMouseButton)
         {
             const FVector2D P = Focus()+LocalOffset(G,E)/ScaleFor(G);
-            if (Bound(P).Equals(P,0.01)) Source->SetDestination(P);
+            if (Bound(P).Equals(P,0.01)) { Source->SetDestination(P); RouteHint.Reset(); }
         }
         return FReply::Handled().SetUserFocus(SharedThis(this));
     }
@@ -220,6 +249,8 @@ public:
             const FVector2D In = FVector2D(Room->GetActorForwardVector());
             const FVector2D Side(-In.Y,In.X);
             const FLinearColor Gold(1.f,0.68f,0.12f);
+            if (Room->IsVisited() && !Room->HasSupplies() && bFull && Half.X > 42)
+                Caption(Door+FVector2D(9,8),82,TEXT(" 수색 완료"),Mint,6);
             const double Arrow = bFull ? 7. : 4.;
             Line({Door+(Side-In)*Arrow,Door+In*Arrow,Door-(Side+In)*Arrow},Gold,2.5f,Layer+5);
             if (bFull && Half.X>42 && Half.Y>27 && !Room->Title.Contains(TEXT("어반센터")))
@@ -260,6 +291,8 @@ public:
             if (bFull)
             {
                 Caption({14,47},368,TEXT("  점멸  미방문    흰색  방문    노란 화살표  입구"),FLinearColor::White,10);
+                Caption({14,82},FMath::Min(480.,double(Size.X)-14.),
+                    FString(TEXT("  J  가까운 상가    H  202동 귀환    ")) + RouteHint,Mint,10);
                 // Distances use the same cm-to-Slate transform as map geometry.
                 const double PixelsPerMeter = Factor*100.;
                 int32 ScaleMeters = 1;
@@ -280,6 +313,7 @@ private:
     struct FShape { FVector2D Center,Half,X,Y; double Radius=0; bool bRoad=false; };
     struct FSite { FVector2D Point; FString Name; };
     TArray<FSite> Sites;
+    FString RouteHint;
     TArray<TWeakObjectPtr<ALBInterior>> Interiors;
     template<class T> void AddSites(UWorld* W, const TCHAR* Name)
     {

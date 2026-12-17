@@ -263,7 +263,8 @@ void ULBInteractionSubsystem::SetupPawn(APlayerController* PC, APawn* Pawn)
 	if (!bLoadedOnce)
 	{
 		bLoadedOnce = true;
-		ALBInterior::Install(GetWorld());
+        ALBInterior::Install(GetWorld());
+        if (HasBongdamMap()) AddMessage(TEXT("M 지도에서 J 상가 안내 · H 아파트 202동 귀환"));
 		if (LoadProgress())
 		{
 			AddMessage(TEXT("이어하기: 지난번 기억이 돌아왔다. (F8: 처음부터)"));

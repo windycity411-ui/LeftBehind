@@ -184,6 +184,9 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     auto* Item = GetWorld()->SpawnActor<AItemPickupActor>(ItemPoint,GetActorRotation(),Params);
     if (!Item) return false;
     Item->ItemId = Supply;
+    bHome = Way == 1230233406;
+    bShop = !bResidential;
+    Pickup = Item;
     Item->Count = 1;
     if (auto* Visual = Item->FindComponentByClass<UStaticMeshComponent>())
     {
@@ -227,6 +230,11 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     return true;
 }
 
+bool ALBInterior::HasSupplies() const
+{
+    return Pickup.IsValid() && !Pickup->bConsumed && Pickup->Count > 0;
+}
+
 bool ALBInterior::IsFound() const
 {
     const auto* WS = ULBWorldStateSubsystem::Get(this);
@@ -245,19 +253,27 @@ void ALBInterior::Tick(float DeltaSeconds)
     auto* WS = ULBWorldStateSubsystem::Get(this);
     auto* PC = GetWorld()->GetFirstPlayerController();
     APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-    if (!WS || !Pawn || WS->HasFlag(VisitedKey)) return;
+    if (!WS || !Pawn) return;
     const FVector P = GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation());
-    if (P.Z < -30 || P.Z > Height || P.SizeSquared2D()>DiscoverRadius*DiscoverRadius) return;
+    if (P.Z < -30 || P.Z > Height || P.SizeSquared2D()>DiscoverRadius*DiscoverRadius)
+    {
+        bWasInside = false;
+        return;
+    }
     const bool Inside = P.X>70 && P.X<Depth && FMath::Abs(P.Y)<Width/2;
     if (!WS->HasFlag(FoundKey))
     {
         WS->AddFlag(FoundKey);
         if (!Inside) ULBInteractionSubsystem::PushMessage(this,Title+TEXT(" 발견 · 노란 입구로 들어갈 수 있습니다"));
     }
-    if (Inside)
+    const bool Entered = Inside && !bWasInside;
+    bWasInside = Inside;
+    if (Entered)
     {
         WS->AddFlag(VisitedKey);
-        ULBInteractionSubsystem::PushMessage(this,Title+TEXT(" 1층에 들어왔습니다"));
+        const FString Status = HasSupplies() ? TEXT(" · 노란 상자 E 수색") : TEXT(" · 이미 수색한 곳입니다");
+        ULBInteractionSubsystem::PushMessage(this,Title+Status);
+    
     }
 }
 
