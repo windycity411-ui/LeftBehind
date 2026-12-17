@@ -6,6 +6,7 @@
 #include "InventoryComponent.h"
 #include "LBDataLibrary.h"
 #include "LBSaveGame.h"
+#include "ItemPickupActor.h"
 #include "LBBuiltStructure.h"
 #include "LBCropPlot.h"
 #include "MountComponent.h"
@@ -417,14 +418,24 @@ void ULBInteractionSubsystem::NotifyProgressChanged(const UObject* WorldContext)
 
 void ULBInteractionSubsystem::SaveProgress()
 {
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
+    TrySaveProgress();
+}
+
+bool ULBInteractionSubsystem::TrySaveProgress()
+{
+    UWorld* World = GetWorld();
+    if (!World || !PlayerInventory.IsValid() || !PlayerSkills.IsValid() || bSlotReadFailed)
+    {
+        AddMessage(TEXT("저장 불가 · 플레이어 또는 기존 저장 파일을 확인하세요."));
+        return false;
+    }
 
 	ULBSaveGame* Save = Cast<ULBSaveGame>(UGameplayStatics::CreateSaveGameObject(ULBSaveGame::StaticClass()));
-	if (!Save) return;
+	if (!Save)
+    {
+        AddMessage(TEXT("저장 데이터를 만들지 못했습니다."));
+        return false;
+    }
 	Save->MapName = StableMapName(World->GetMapName());
 
 	if (const USkillComponent* Skills = PlayerSkills.Get())
@@ -463,8 +474,13 @@ void ULBInteractionSubsystem::SaveProgress()
 	{
 		if (It->bConsumed)
 		{
-			Save->ConsumedActors.Add(It->GetFName());
-		}
+            Save->ConsumedActors.Add(It->GetFName());
+        }
+        else if (It->ActorHasTag(TEXT("LB_IndoorSupply")))
+        {
+            if (const auto* Item = Cast<AItemPickupActor>(*It))
+                Save->IndoorRemaining.Add(Item->GetFName(), Item->Count);
+        }
 		if (const ARepairableActor* Repairable = Cast<ARepairableActor>(*It))
 		{
 			if (Repairable->bRepaired)
@@ -508,7 +524,10 @@ void ULBInteractionSubsystem::SaveProgress()
     if (!UGameplayStatics::SaveGameToSlot(Save, MapSlot(World), 0))
     {
         UE_LOG(LogTemp, Error, TEXT("Map save failed: %s"), *MapSlot(World));
+        AddMessage(TEXT("저장 실패 · 디스크 공간과 쓰기 권한을 확인하세요."));
+        return false;
     }
+    return true;
 }
 
 bool ULBInteractionSubsystem::LoadProgress()
@@ -522,10 +541,10 @@ bool ULBInteractionSubsystem::LoadProgress()
 	const FString Slot = MapSlot(World);
     const bool bHasMapSlot = UGameplayStatics::DoesSaveGameExist(Slot, 0);
     const ULBSaveGame* Save = Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromSlot(bHasMapSlot ? Slot : SaveSlotName, 0));
-    if (!MatchesMap(Save, World))
-	{
-		return false;
-	}
+    bSlotReadFailed = bHasMapSlot && !MatchesMap(Save, World);
+    if (bSlotReadFailed)
+        AddMessage(TEXT("기존 맵 저장 파일을 읽지 못해 덮어쓰기를 차단했습니다."));
+    if (!MatchesMap(Save, World)) return false;
 
 	if (USkillComponent* Skills = PlayerSkills.Get())
 	{
@@ -564,8 +583,18 @@ bool ULBInteractionSubsystem::LoadProgress()
 	{
 		if (Save->ConsumedActors.Contains(It->GetFName()))
 		{
-			It->MarkConsumed();
-		}
+            It->MarkConsumed();
+        }
+        else if (It->ActorHasTag(TEXT("LB_IndoorSupply")))
+        {
+            auto* Item = Cast<AItemPickupActor>(*It);
+            const int32* Left = Save->IndoorRemaining.Find(It->GetFName());
+            if (Item && Left)
+            {
+                Item->Count = FMath::Clamp(*Left, 0, Item->Count);
+                if (!Item->Count) Item->MarkConsumed();
+            }
+        }
 		if (ARepairableActor* Repairable = Cast<ARepairableActor>(*It))
 		{
 			if (Save->RepairedActors.Contains(It->GetFName()))
@@ -860,7 +889,7 @@ void ULBInteractionSubsystem::CloseMenu()
 
 void ULBInteractionSubsystem::MenuSave()
 {
-	SaveProgress();
+    if (!TrySaveProgress()) { CloseMenu(); return; }
 	AddMessage(TEXT("오늘 있었던 일을 공책에 적어 두었다. (저장됨)"));
 	CloseMenu();
 }
@@ -880,7 +909,7 @@ void ULBInteractionSubsystem::MenuQuit()
 {
 	UWorld* World = GetWorld();
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
-	SaveProgress();
+    if (!TrySaveProgress()) { CloseMenu(); return; }
 	CloseMenu();
 	UKismetSystemLibrary::QuitGame(World, PC, EQuitPreference::Quit, false);
 }

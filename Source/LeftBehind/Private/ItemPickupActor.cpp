@@ -28,11 +28,12 @@ FText AItemPickupActor::GetInteractionText_Implementation() const
 void AItemPickupActor::Interact_Implementation(AActor* InstigatorActor)
 {
 	UInventoryComponent* Inventory = InstigatorActor ? InstigatorActor->FindComponentByClass<UInventoryComponent>() : nullptr;
-	if (!Inventory)
+	if (!Inventory || bConsumed || !bInteractionEnabled || Count <= 0)
 	{
 		return;
 	}
 
+	const int32 Before = Inventory->GetCount(ItemId);
 	const int32 Added = Inventory->AddItem(ItemId, Count);
 	const FString Name = ULBDataLibrary::GetItemName(ItemId).ToString();
 
@@ -42,17 +43,17 @@ void AItemPickupActor::Interact_Implementation(AActor* InstigatorActor)
 		return;
 	}
 
-	ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("[획득] %s x%d"), *Name, Added));
-	BP_OnInteracted(InstigatorActor);
-
-	Count -= Added;
-	ULBInteractionSubsystem::NotifyProgressChanged(this);
+    Count -= Added;
+    ULBInteractionSubsystem::PushMessage(this, FString::Printf(
+        TEXT("[획득] %s +%d · 가방 %d → %d"), *Name, Added, Before, Inventory->GetCount(ItemId)));
 	if (Count <= 0)
 	{
 		MarkConsumed();
 	}
 	else
 	{
-		ULBInteractionSubsystem::PushMessage(this, TEXT("가방이 꽉 차서 일부만 챙겼다."));
-	}
+        ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("가방 공간 부족 · %d개 남음"), Count));
+    }
+    BP_OnInteracted(InstigatorActor);
+    ULBInteractionSubsystem::NotifyProgressChanged(this);
 }

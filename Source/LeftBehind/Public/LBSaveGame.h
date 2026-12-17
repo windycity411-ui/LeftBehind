@@ -50,7 +50,10 @@ public:
 
 	/** 이미 줍거나 읽어서 사라진 물건 (레벨 액터 이름) */
 	UPROPERTY()
-	TArray<FName> ConsumedActors;
+    TArray<FName> ConsumedActors;
+
+    // Stable runtime supply names. Missing in older saves: retain authored stock.
+    UPROPERTY() TMap<FName, int32> IndoorRemaining;
 
 	/** 수리 완료한 물건 */
 	UPROPERTY()

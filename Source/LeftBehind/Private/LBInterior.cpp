@@ -187,7 +187,8 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     bHome = Way == 1230233406;
     bShop = !bResidential;
     Pickup = Item;
-    Item->Count = 1;
+    Item->Tags.AddUnique(TEXT("LB_IndoorSupply"));
+    Item->Count = (Supply == TEXT("InstantNoodles") || Supply == TEXT("Vegetables")) ? 2 : 1;
     if (auto* Visual = Item->FindComponentByClass<UStaticMeshComponent>())
     {
         Visual->SetStaticMesh(Cube);
@@ -273,7 +274,6 @@ void ALBInterior::Tick(float DeltaSeconds)
         WS->AddFlag(VisitedKey);
         const FString Status = HasSupplies() ? TEXT(" · 노란 상자 E 수색") : TEXT(" · 이미 수색한 곳입니다");
         ULBInteractionSubsystem::PushMessage(this,Title+Status);
-    
     }
 }
 

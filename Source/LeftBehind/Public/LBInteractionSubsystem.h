@@ -85,6 +85,8 @@ public:
     int32 MapZoom() const { return Zoom; }
 
 private:
+    bool TrySaveProgress();
+    bool bSlotReadFailed = false;
     TSharedPtr<SWidget> ExpandedMap;
     TOptional<FVector2D> Destination;
     int32 Zoom = 1;
