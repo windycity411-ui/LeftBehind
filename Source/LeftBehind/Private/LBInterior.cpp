@@ -188,8 +188,8 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     bHome = Way == 1230233406;
     bShop = !bResidential;
     Pickup = Item;
-    Item->Tags.AddUnique(TEXT("LB_IndoorSupply"));
     Item->Count = (Supply == TEXT("InstantNoodles") || Supply == TEXT("Vegetables")) ? 2 : 1;
+    Item->InitialIndoorCount = Item->Count;
     if (auto* Visual = Item->FindComponentByClass<UStaticMeshComponent>())
     {
         Visual->SetStaticMesh(Cube);
@@ -213,7 +213,7 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
 
     if (bHome)
     {
-        // Use the existing west-side bench as a cot. Keep the central aisle clear.
+        // Use the existing side bench as a cot. Keep the central aisle clear.
         const FVector At = GetActorTransform().TransformPosition({535,-489,76});
         FActorSpawnParameters BedParams;
         BedParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

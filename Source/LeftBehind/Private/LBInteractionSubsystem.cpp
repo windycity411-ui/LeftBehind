@@ -7,6 +7,7 @@
 #include "LBDataLibrary.h"
 #include "LBSaveGame.h"
 #include "ItemPickupActor.h"
+#include "LBFirstDay.h"
 #include "LBBuiltStructure.h"
 #include "LBCropPlot.h"
 #include "MountComponent.h"
@@ -272,7 +273,7 @@ void ULBInteractionSubsystem::SetupPawn(APlayerController* PC, APawn* Pawn)
 		}
 		else
 		{
-			AddMessage(TEXT("어른들이 모두 사라진 지 석 달째. 오늘은 밖으로 나가 보기로 했다."));
+			if (!bSlotReadFailed) AddMessage(TEXT("어른들이 모두 사라진 지 석 달째. 오늘은 밖으로 나가 보기로 했다."));
 		}
 	}
 
@@ -476,10 +477,9 @@ bool ULBInteractionSubsystem::TrySaveProgress()
 		{
             Save->ConsumedActors.Add(It->GetFName());
         }
-        else if (It->ActorHasTag(TEXT("LB_IndoorSupply")))
+        else if (const auto* Item = Cast<AItemPickupActor>(*It); Item && Item->InitialIndoorCount > 0)
         {
-            if (const auto* Item = Cast<AItemPickupActor>(*It))
-                Save->IndoorRemaining.Add(Item->GetFName(), Item->Count);
+            Save->IndoorRemaining.Add(Item->GetFName(), Item->Count);
         }
 		if (const ARepairableActor* Repairable = Cast<ARepairableActor>(*It))
 		{
@@ -585,15 +585,14 @@ bool ULBInteractionSubsystem::LoadProgress()
 		{
             It->MarkConsumed();
         }
-        else if (It->ActorHasTag(TEXT("LB_IndoorSupply")))
+        else if (auto* Item = Cast<AItemPickupActor>(*It); Item && Item->InitialIndoorCount > 0)
         {
-            auto* Item = Cast<AItemPickupActor>(*It);
-            const int32* Left = Save->IndoorRemaining.Find(It->GetFName());
-            if (Item && Left)
-            {
-                Item->Count = FMath::Clamp(*Left, 0, Item->Count);
-                if (!Item->Count) Item->MarkConsumed();
-            }
+            const int32* Left = Save->IndoorRemaining.Find(Item->GetFName());
+            Item->Count = LBFirstDay::RestoreStock(Item->InitialIndoorCount, Left);
+            Item->bConsumed = Item->Count == 0;
+            Item->bInteractionEnabled = !Item->bConsumed;
+            Item->SetActorHiddenInGame(Item->bConsumed);
+            Item->SetActorEnableCollision(!Item->bConsumed);
         }
 		if (ARepairableActor* Repairable = Cast<ARepairableActor>(*It))
 		{
