@@ -1,5 +1,10 @@
 ﻿#include "LBCropPlot.h"
 #include "InventoryComponent.h"
+#include "LBHarvestRules.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "Engine/StaticMesh.h"
 #include "SkillComponent.h"
 #include "LBInteractionSubsystem.h"
 #include "Components/StaticMeshComponent.h"
@@ -13,7 +18,42 @@ ALBCropPlot::ALBCropPlot()
     PrimaryActorTick.bCanEverTick=true;
     PrimaryActorTick.TickInterval=1.f;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-    if (Cube.Succeeded()) Mesh->SetStaticMesh(Cube.Object);
+    Sprout=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CropGrowth"));
+    Sprout->SetupAttachment(Mesh);
+    Sprout->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Sprout->SetCanEverAffectNavigation(false);
+    Sprout->SetCastShadow(false);
+    Sprout->SetVisibility(false);
+    Sprout->SetAbsolute(false, false, true);
+    if (Cube.Succeeded())
+    {
+        Mesh->SetStaticMesh(Cube.Object);
+        Sprout->SetStaticMesh(Cube.Object);
+    }
+}
+
+// Existing saves restore world flags before restoring individual plots.
+// A missing marker always means the original designer-configured crop.
+FName ALBCropPlot::RiceFlag() const
+{
+    return FName(*FString::Printf(TEXT("Farm.Rice.%s"), *StableId.ToString()));
+}
+
+bool ALBCropPlot::IsRice() const
+{
+    const auto* WS = ULBWorldStateSubsystem::Get(this);
+    return bPlanted && StableId.IsValid() && WS && WS->HasFlag(RiceFlag());
+}
+
+void ALBCropPlot::RefreshSprout()
+{
+    Sprout->SetVisibility(bPlanted);
+    if (!bPlanted) return;
+    const int32 Stage = LBHarvest::Stage(Growth);
+    const float Height = 8.f + 10.f * Stage;
+    const float Width = IsRice() ? 7.f : 14.f;
+    Sprout->SetWorldScale3D(FVector(Width, Width, Height) / 100.f);
+    Sprout->SetWorldLocation(Mesh->Bounds.Origin + FVector(0,0,Mesh->Bounds.BoxExtent.Z + Height * .5f));
 }
 void ALBCropPlot::OnConstruction(const FTransform& Transform)
 {
@@ -33,6 +73,7 @@ void ALBCropPlot::RestoreCropState(bool bInPlanted, float InGrowth, float InMois
     Growth=bPlanted?FMath::Clamp(InGrowth,0.f,1.f):0.f;
     Moisture=bPlanted?FMath::Clamp(InMoisture,0.f,1.f):0.f;
     LastGameHour=-1.0;
+    RefreshSprout();
 }
 void ALBCropPlot::Tick(float DeltaSeconds)
 {
@@ -44,16 +85,18 @@ void ALBCropPlot::Tick(float DeltaSeconds)
     LastGameHour=Now;
     if (!bPlanted || Growth>=1.f) return;
     const auto Weather=WorldState->GetWeather();
-    if (Weather==ELBWeather::Rain) Moisture=1.f;
-    const float WetHours=Weather==ELBWeather::Rain?Elapsed:FMath::Min(Elapsed,Moisture*12.f);
-    Growth=FMath::Clamp(Growth+WetHours/FMath::Max(1.f,GrowthHours)*(Weather==ELBWeather::Cold?0.25f:1.f),0.f,1.f);
-    if (Weather!=ELBWeather::Rain) Moisture=FMath::Max(0.f,Moisture-Elapsed/12.f);
+    const int32 OldStage = LBHarvest::Stage(Growth);
+    LBHarvest::Advance(Growth, Moisture, Elapsed, IsRice() ? 36.f : GrowthHours,
+        Weather == ELBWeather::Rain, Weather == ELBWeather::Cold);
+    if (OldStage != LBHarvest::Stage(Growth)) RefreshSprout();
 }
 FText ALBCropPlot::GetInteractionText_Implementation() const
 {
-    if (!bPlanted) return FText::FromString(TEXT("씨앗 심기"));
-    if (Growth>=1.f) return FText::FromString(TEXT("수확하기"));
-    return FText::FromString(FString::Printf(TEXT("성장 %d%% / 물주기"),FMath::RoundToInt(Growth*100.f)));
+    if (!bPlanted) return FText::FromString(TEXT("E 채소 심기 · Shift+E 볍씨 심기"));
+    const TCHAR* Crop = IsRice() ? TEXT("밭벼") : TEXT("채소");
+    if (Growth>=1.f) return FText::FromString(FString::Printf(TEXT("%s 수확하기"), Crop));
+    return FText::FromString(FString::Printf(TEXT("%s 성장 %d%% · 수분 %d%% · 급수 1개"), Crop,
+        FMath::FloorToInt(Growth*100.f), FMath::RoundToInt(Moisture*100.f)));
 }
 void ALBCropPlot::Interact_Implementation(AActor* User)
 {
@@ -61,27 +104,60 @@ void ALBCropPlot::Interact_Implementation(AActor* User)
     auto* Inv=User->FindComponentByClass<UInventoryComponent>();
     auto* Skills=User->FindComponentByClass<USkillComponent>();
     if (!Inv || !Skills || Skills->GetStage(TEXT("Farming"))<ESkillStage::Studied) { ULBInteractionSubsystem::PushMessage(this,TEXT("농사 기록을 먼저 읽어야 합니다")); return; }
+    auto* WS = ULBWorldStateSubsystem::Get(this);
+    if (!WS) return;
     if (!bPlanted) {
-        if (!Inv->RemoveItem(SeedId,1)) { ULBInteractionSubsystem::PushMessage(this,TEXT("씨앗 부족")); return; }
-        bPlanted=true; Growth=0; Moisture=0; LastGameHour=-1;
-        ULBInteractionSubsystem::PushMessage(this,TEXT("씨앗을 심었습니다"));
+        const auto* Pawn = Cast<APawn>(User);
+        const auto* PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+        const bool Rice = PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
+        if (Rice && !StableId.IsValid()) {
+            ULBInteractionSubsystem::PushMessage(this,TEXT("밭 저장 ID를 확인하세요")); return;
+        }
+        const FName Seed = Rice ? FName(TEXT("RiceSeeds")) : SeedId;
+        if (!Inv->RemoveItem(Seed,1)) {
+            ULBInteractionSubsystem::PushMessage(this,Rice ? TEXT("작업대에서 쌀로 볍씨를 선별하세요") : TEXT("채소 씨앗 부족")); return;
+        }
+        bPlanted=true; Growth=0; Moisture=0;
+        LastGameHour=double(WS->GetDay())*24.0+WS->GetHour();
+        if (Rice) WS->AddFlag(RiceFlag());
+        else if (WS->HasFlag(RiceFlag())) {
+            auto Flags = WS->GetFlags();
+            Flags.Remove(RiceFlag());
+            WS->RestoreFlags(Flags);
+        }
+        ULBInteractionSubsystem::PushMessage(this,Rice ? TEXT("밭벼를 심었습니다") : TEXT("채소를 심었습니다"));
     } else if (Growth>=1.f) {
         const auto Before=Inv->GetEntries();
         const auto SkillBefore=Skills->GetSkills();
         bool bCouldTry=false; float Chance=0;
         const bool bSuccess=Skills->AttemptSkill(TEXT("Farming"),2,bCouldTry,Chance);
         if (!bCouldTry) return;
-        const int32 Yield=bSuccess?9:6;
-        const bool bReturnSeed=FMath::FRand()<0.5f;
-        if (Inv->AddItem(HarvestId,Yield)!=Yield || (bReturnSeed && Inv->AddItem(SeedId,1)!=1)) {
+        const bool Rice = IsRice();
+        const FName Product = Rice ? FName(TEXT("Rice")) : HarvestId;
+        const FName Seed = Rice ? FName(TEXT("RiceSeeds")) : SeedId;
+        const int32 Yield=LBHarvest::Yield(Rice,bSuccess);
+        const bool bReturnSeed=LBHarvest::ReturnSeed(FMath::FRand());
+        if (Inv->AddItem(Product,Yield)!=Yield || (bReturnSeed && Inv->AddItem(Seed,1)!=1)) {
             Inv->RestoreEntries(Before); Skills->RestoreSkills(SkillBefore);
             ULBInteractionSubsystem::PushMessage(this,TEXT("인벤토리 공간 부족")); return;
         }
+        if (Rice) {
+            auto Flags = WS->GetFlags();
+            Flags.Remove(RiceFlag());
+            WS->RestoreFlags(Flags);
+        }
         bPlanted=false; Growth=0; Moisture=0;
-        ULBInteractionSubsystem::PushMessage(this,FString::Printf(TEXT("수확 완료: 채소 %d개"), Yield));
+        ULBInteractionSubsystem::PushMessage(this,FString::Printf(TEXT("%s %d개 수확%s"), Rice ? TEXT("쌀") : TEXT("채소"), Yield, bReturnSeed ? TEXT(" · 씨앗 1개 회수") : TEXT("")));
     } else {
+        if (WS->GetWeather()==ELBWeather::Rain || Moisture>=.99f) {
+            ULBInteractionSubsystem::PushMessage(this,TEXT("지금은 급수가 필요 없습니다")); return;
+        }
+        if (!Inv->RemoveItem(TEXT("FarmWater"),1)) {
+            ULBInteractionSubsystem::PushMessage(this,TEXT("거점 조리대나 모닥불에서 농업용수를 받으세요")); return;
+        }
         Moisture=1.f;
-        ULBInteractionSubsystem::PushMessage(this,TEXT("물을 주었습니다 (임시 무료 물주기)"));
+        ULBInteractionSubsystem::PushMessage(this,TEXT("급수 완료 · 농업용수 1개 사용"));
     }
+    RefreshSprout();
     ULBInteractionSubsystem::NotifyProgressChanged(this);
 }

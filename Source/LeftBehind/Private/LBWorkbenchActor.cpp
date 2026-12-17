@@ -1,5 +1,5 @@
 ﻿#include "LBWorkbenchActor.h"
-#include "InventoryComponent.h"
+#include "LBRecipeDetails.h"
 #include "SkillComponent.h"
 #include "LBInteractionSubsystem.h"
 #include "Components/StaticMeshComponent.h"
@@ -35,10 +35,7 @@ bool ALBWorkbenchActor::TryCraft(AActor* User)
     const auto* R=Recipes->FindRow<FRecipeRow>(RecipeId,TEXT("Workbench"));
     if (!Inv || !Skills || !R || R->OutputItemId.IsNone() || R->OutputCount<=0 || R->Inputs.IsEmpty() || Skills->GetStage(R->SkillId)<RequiredStage || Skills->GetStage(R->SkillId)==ESkillStage::Unknown) return Fail(TEXT("레시피 또는 숙련 조건 부족"));
     TMap<FName,int32> Costs;
-    for (const auto& I:R->Inputs) {
-        if (I.ItemId.IsNone() || I.Count<=0 || I.Count>10000 || Costs.FindRef(I.ItemId)>10000-I.Count) return false;
-        Costs.FindOrAdd(I.ItemId)+=I.Count;
-    }
+    if (!RecipeId.ToString().StartsWith(TEXT("Craft")) || !LBRecipeDetails::Costs(*R, Costs)) return false;
     for (const auto& C:Costs) if (!Inv->HasItem(C.Key,C.Value)) return Fail(FString::Printf(TEXT("재료 부족: %s %d개 필요"),*C.Key.ToString(),C.Value));
     const auto Before=Inv->GetEntries();
     const auto SkillsBefore=Skills->GetSkills();
@@ -53,7 +50,7 @@ bool ALBWorkbenchActor::TryCraft(AActor* User)
     const FName Output=bSuccess?R->OutputItemId:R->FailItemId;
     const int32 Count=bSuccess?R->OutputCount:R->FailCount;
     if (!Output.IsNone() && Count>0 && Inv->AddItem(Output,Count)!=Count) {
-        Inv->RestoreEntries(Before); Skills->RestoreSkills(SkillsBefore); return false;
+        Inv->RestoreEntries(Before); Skills->RestoreSkills(SkillsBefore); return Fail(TEXT("가방 공간 부족 · 재료를 돌려받았습니다"));
     }
     ULBInteractionSubsystem::NotifyProgressChanged(this);
     ULBInteractionSubsystem::PushMessage(this,bSuccess?TEXT("제작 성공"):TEXT("제작 실패: 일부 재료 손실"));
@@ -102,15 +99,17 @@ void ALBWorkbenchActor::Interact_Implementation(AActor* User)
         if (!Id.ToString().StartsWith(TEXT("Craft"))) continue;
         const FRecipeRow* R = Recipes->FindRow<FRecipeRow>(Id, TEXT("CraftMenu"));
         if (!R) continue;
-        FString Detail = FString::Printf(TEXT("%s x%d | 난이도 %d"), *R->DisplayName.ToString(), R->OutputCount, R->Difficulty);
-        for (const FInventoryEntry& Input : R->Inputs)
-            Detail += FString::Printf(TEXT("\n%s x%d"), *Input.ItemId.ToString(), Input.Count);
+        FString Detail;
+        const auto* Bag = User->FindComponentByClass<UInventoryComponent>();
+        if (!Bag) continue;
+        const bool bReady = LBRecipeDetails::Describe(*R, *Bag, Detail);
+        if (Detail.IsEmpty()) continue;
         const USkillComponent* Skills = User->FindComponentByClass<USkillComponent>();
         const bool bUnlocked = Skills && Skills->GetStage(R->SkillId) >= RequiredStage;
         if (!bUnlocked) Detail += TEXT("\n기술 학습 필요");
         Rows->AddSlot().AutoHeight().Padding(4)
         [
-            SNew(SButton).IsEnabled(bUnlocked)
+            SNew(SButton).IsEnabled(bUnlocked && bReady)
             .OnClicked_Lambda([Self, WeakUser, Id]()
             {
                 if (ALBWorkbenchActor* Workbench = Self.Get())

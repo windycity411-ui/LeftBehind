@@ -26,5 +26,10 @@ public:
     UPROPERTY(VisibleAnywhere, Category="Farming") float Moisture=0.f;
     virtual FText GetInteractionText_Implementation() const override;
     virtual void Tick(float DeltaSeconds) override;
-    private: double LastGameHour=-1.0;
+private:
+    UPROPERTY() TObjectPtr<class UStaticMeshComponent> Sprout;
+    void RefreshSprout();
+    FName RiceFlag() const;
+    bool IsRice() const;
+    double LastGameHour=-1.0;
 };

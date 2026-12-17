@@ -1,6 +1,17 @@
 ﻿// LeftBehind - 모닥불 + 요리
 
 #include "CampfireActor.h"
+#include "LBRecipeDetails.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
 #include "LBInterior.h"
 #include "SkillComponent.h"
 #include "InventoryComponent.h"
@@ -48,110 +59,171 @@ void ACampfireActor::BeginPlay()
 
 FText ACampfireActor::GetInteractionText_Implementation() const
 {
-	if (Cast<ALBInterior>(GetOwner())) return FText::FromString(TEXT("거점 조리대 · 가방 재료로 요리"));
-    return NSLOCTEXT("LeftBehind", "Cook", "모닥불에서 요리하기");
+	if (Cast<ALBInterior>(GetOwner())) return FText::FromString(TEXT("거점 조리대 · 요리 및 농업용수 보충"));
+    return NSLOCTEXT("LeftBehind", "Cook", "모닥불 · 요리 및 농업용수 보충");
 }
 
-void ACampfireActor::Interact_Implementation(AActor* InstigatorActor)
+void ACampfireActor::CloseKitchen()
 {
-	USkillComponent* Skills = InstigatorActor ? InstigatorActor->FindComponentByClass<USkillComponent>() : nullptr;
-	UInventoryComponent* Inv = InstigatorActor ? InstigatorActor->FindComponentByClass<UInventoryComponent>() : nullptr;
-	if (!Skills || !Inv)
-	{
-		return;
-	}
-
-	TArray<TPair<FName, FRecipeRow>> Recipes;
-	ULBDataLibrary::GetAllRecipes(Recipes);
-
-	// 재료가 다 있는 첫 레시피를 고름
-	const TPair<FName, FRecipeRow>* Chosen = nullptr;
-	FString MissingHint;
-	for (const TPair<FName, FRecipeRow>& R : Recipes)
-	{
-		bool bHasAll = true;
-		for (const FInventoryEntry& In : R.Value.Inputs)
-		{
-			if (!Inv->HasItem(In.ItemId, In.Count))
-			{
-				bHasAll = false;
-				if (MissingHint.IsEmpty())
-				{
-					MissingHint = FString::Printf(TEXT("%s에는 %s이(가) 필요하다."),
-						*R.Value.DisplayName.ToString(), *ULBDataLibrary::GetItemName(In.ItemId).ToString());
-				}
-				break;
-			}
-		}
-		if (bHasAll)
-		{
-			Chosen = &R;
-			break;
-		}
-	}
-
-	if (!Chosen)
-	{
-		ULBInteractionSubsystem::PushMessage(this, MissingHint.IsEmpty() ? TEXT("불은 따뜻하지만, 요리할 재료가 없다.") : *MissingHint);
-		return;
-	}
-
-	const FRecipeRow& Recipe = Chosen->Value;
-    if (Cast<ALBInterior>(GetOwner()))
+    if (KitchenMenu.IsValid())
     {
-        // Reserve enough empty slots even if consuming ingredients frees none.
-        auto Required = [](FName Id, int32 Amount)
+        if (GetWorld() && GetWorld()->GetGameViewport())
+            GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(KitchenMenu.ToSharedRef());
+        KitchenMenu.Reset();
+    }
+    if (auto* PC = KitchenController.Get())
+    {
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->bShowMouseCursor = false;
+    }
+    KitchenController.Reset();
+}
+
+void ACampfireActor::EndPlay(const EEndPlayReason::Type Reason)
+{
+    CloseKitchen();
+    Super::EndPlay(Reason);
+}
+
+void ACampfireActor::Interact_Implementation(AActor* User)
+{
+    auto* Pawn = Cast<APawn>(User);
+    auto* PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+    auto* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+    if (!PC || !PC->IsLocalController() || !Viewport || !CanInteract_Implementation(User)) return;
+    const auto* Bag = User->FindComponentByClass<UInventoryComponent>();
+    const auto* Skills = User->FindComponentByClass<USkillComponent>();
+    if (!Bag || !Skills) return;
+    CloseKitchen();
+    KitchenController = PC;
+    TWeakObjectPtr<ACampfireActor> WeakFire(this);
+    TWeakObjectPtr<AActor> WeakUser(User);
+    TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
+    auto AddChoice = [&](FName Id, const FString& Label, bool Enabled)
+    {
+        Rows->AddSlot().AutoHeight().Padding(4)
+        [
+            SNew(SButton).IsEnabled(Enabled).Text(FText::FromString(Label))
+            .OnClicked_Lambda([WeakFire, WeakUser, Id]()
+            {
+                if (auto* Fire = WeakFire.Get())
+                {
+                    Fire->CloseKitchen();
+                    Fire->ApplyChoice(WeakUser.Get(), Id);
+                }
+                return FReply::Handled();
+            })
+        ];
+    };
+
+    const int32 Held = Bag->GetCount(TEXT("FarmWater"));
+    AddChoice(NAME_None, FString::Printf(TEXT("농업용수 3개까지 보충   · 현재 %d개"), Held), LBHarvest::Refill(Held) > 0);
+    TArray<TPair<FName, FRecipeRow>> Recipes;
+    ULBDataLibrary::GetAllRecipes(Recipes);
+    for (const auto& Pair : Recipes)
+    {
+        if (Pair.Value.SkillId != TEXT("Cooking") || Pair.Key.ToString().StartsWith(TEXT("Craft"))) continue;
+        FString Detail;
+        const bool Ready = LBRecipeDetails::Describe(Pair.Value, *Bag, Detail);
+        if (Detail.IsEmpty()) continue;
+        const bool Learned = Skills->GetStage(Pair.Value.SkillId) != ESkillStage::Unknown;
+        if (!Learned) Detail += TEXT("\n요리 기록 학습 필요");
+        AddChoice(Pair.Key, Detail, Ready && Learned);
+    }
+    TSharedRef<SButton> Close = SNew(SButton).Text(FText::FromString(TEXT("닫기")))
+        .OnClicked_Lambda([WeakFire]()
         {
-            if (Id.IsNone() || Amount <= 0) return 0;
-            const int32 Stack = FMath::Max(1, ULBDataLibrary::GetItemMaxStack(Id));
-            return 1 + (Amount - 1) / Stack;
-        };
-        if (Inv->MaxSlots - Inv->GetEntries().Num() < FMath::Max(
-            Required(Recipe.OutputItemId, Recipe.OutputCount), Required(Recipe.FailItemId, Recipe.FailCount)))
+            if (auto* Fire = WeakFire.Get()) Fire->CloseKitchen();
+            return FReply::Handled();
+        });
+    KitchenMenu = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+    [
+        SNew(SBorder).Padding(18)
+        [
+            SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("요리 선택   · 식사는 F")))]
+            + SVerticalBox::Slot().AutoHeight().Padding(0,8)
+            [SNew(SBox).WidthOverride(440).HeightOverride(320)[SNew(SScrollBox)+SScrollBox::Slot()[Rows]]]
+            + SVerticalBox::Slot().AutoHeight()[Close]
+        ]
+    ];
+    Viewport->AddViewportWidgetContent(KitchenMenu.ToSharedRef(), 60);
+    FInputModeUIOnly Mode;
+    TSharedPtr<SWidget> FocusTarget = Close;
+    Mode.SetWidgetToFocus(FocusTarget);
+    PC->SetInputMode(Mode);
+    PC->bShowMouseCursor = true;
+}
+
+void ACampfireActor::ApplyChoice(AActor* User, FName Id)
+{
+    if (!IsValid(User) || !CanInteract_Implementation(User) ||
+        FVector::DistSquared(User->GetActorLocation(), GetActorLocation()) > FMath::Square(350.f))
+    {
+        ULBInteractionSubsystem::PushMessage(this, TEXT("조리대 가까이에서 다시 시도하세요"));
+        return;
+    }
+    auto* Bag = User->FindComponentByClass<UInventoryComponent>();
+    auto* Skills = User->FindComponentByClass<USkillComponent>();
+    if (!Bag || !Skills) return;
+    if (Id.IsNone())
+    {
+        FItemRow Water;
+        if (!ULBDataLibrary::GetItem(TEXT("FarmWater"), Water))
         {
-            ULBInteractionSubsystem::PushMessage(this, TEXT("조리 결과를 담을 빈칸을 확보하세요. 파란 창고에 물품을 맡길 수 있습니다."));
+            ULBInteractionSubsystem::PushMessage(this, TEXT("농업용수 데이터 없음 · DT_Items 확인"));
+            return;
+        }
+        const int32 Amount = LBHarvest::Refill(Bag->GetCount(TEXT("FarmWater")));
+        if (Amount <= 0) return;
+        const int32 Added = Bag->AddItem(TEXT("FarmWater"), Amount);
+        ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("농업용수 %d개 보충"), Added));
+        if (Added) ULBInteractionSubsystem::NotifyProgressChanged(this);
+        return;
+    }
+
+    TArray<TPair<FName,FRecipeRow>> Recipes;
+    ULBDataLibrary::GetAllRecipes(Recipes);
+    const auto* Selected = Recipes.FindByPredicate([Id](const auto& Pair){ return Pair.Key == Id; });
+    if (!Selected || Id.ToString().StartsWith(TEXT("Craft"))) return;
+    const auto& Recipe = Selected->Value;
+    TMap<FName,int32> Costs;
+    if (Recipe.SkillId != TEXT("Cooking") || Skills->GetStage(Recipe.SkillId) == ESkillStage::Unknown ||
+        !LBRecipeDetails::Costs(Recipe, Costs)) return;
+
+    const auto Before = Bag->GetEntries();
+    const auto SkillBefore = Skills->GetSkills();
+    for (const auto& Cost : Costs)
+    {
+        if (!Bag->RemoveItem(Cost.Key, Cost.Value))
+        {
+            Bag->RestoreEntries(Before);
+            ULBInteractionSubsystem::PushMessage(this, TEXT("재료 부족 · 가방을 확인하세요"));
             return;
         }
     }
-	if (Skills->GetStage(Recipe.SkillId) == ESkillStage::Unknown)
-	{
-		ULBInteractionSubsystem::PushMessage(this, TEXT("재료는 있는데, 어떻게 익혀야 하는지 모르겠다. 누가 적어 둔 게 있을 텐데..."));
-		return;
-	}
-
-	for (const FInventoryEntry& In : Recipe.Inputs)
-	{
-		Inv->RemoveItem(In.ItemId, In.Count);
-	}
-
-	const USurvivalComponent* Survival = InstigatorActor->FindComponentByClass<USurvivalComponent>();
-	const int32 Penalty = Survival ? Survival->GetDifficultyPenalty() : 0;
-
-	bool bCouldTry = false;
-	float Chance = 0.f;
-	const bool bSuccess = Skills->AttemptSkill(Recipe.SkillId, Recipe.Difficulty + Penalty, bCouldTry, Chance);
-	const FString Stage = USkillComponent::GetStageText(Skills->GetStage(Recipe.SkillId)).ToString();
-
-	if (bSuccess)
-	{
-		Inv->AddItem(Recipe.OutputItemId, Recipe.OutputCount);
-		ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("[요리 성공] %s 완성! (숙련도: %s)"), *Recipe.DisplayName.ToString(), *Stage));
-		if (ULBWorldStateSubsystem* WS = ULBWorldStateSubsystem::Get(this))
-		{
-			WS->AddFlag(FName(*FString::Printf(TEXT("Cooked.%s"), *Recipe.OutputItemId.ToString())));
-		}
-	}
-	else
-	{
-		if (!Recipe.FailItemId.IsNone())
-		{
-			Inv->AddItem(Recipe.FailItemId, Recipe.FailCount);
-		}
-		ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("[요리 실패] 냄새가 이상하다... %s (성공 확률 %d%% · 숙련도: %s)"),
-			Recipe.FailItemId.IsNone() ? TEXT("재료를 버렸다.") : *FString::Printf(TEXT("%s이(가) 되었다."), *ULBDataLibrary::GetItemName(Recipe.FailItemId).ToString()),
-			FMath::RoundToInt(Chance * 100.f), *Stage));
-	}
-
-	BP_OnInteracted(InstigatorActor);
-	ULBInteractionSubsystem::NotifyProgressChanged(this);
+    const auto* Survival = User->FindComponentByClass<USurvivalComponent>();
+    const int32 Penalty = Survival ? Survival->GetDifficultyPenalty() : 0;
+    bool CouldTry = false;
+    float Chance = 0.f;
+    const bool Success = Skills->AttemptSkill(Recipe.SkillId, Recipe.Difficulty + Penalty, CouldTry, Chance);
+    const FName Output = Success ? Recipe.OutputItemId : Recipe.FailItemId;
+    const int32 Count = Success ? Recipe.OutputCount : Recipe.FailCount;
+    if (!CouldTry || (!Output.IsNone() && (Count <= 0 || Bag->AddItem(Output, Count) != Count)))
+    {
+        Bag->RestoreEntries(Before);
+        Skills->RestoreSkills(SkillBefore);
+        ULBInteractionSubsystem::PushMessage(this, TEXT("조리 불가 · 재료 복원 완료. 가방 공간과 기술을 확인하세요"));
+        return;
+    }
+    if (Success)
+    {
+        if (auto* WS = ULBWorldStateSubsystem::Get(this))
+            WS->AddFlag(FName(*FString::Printf(TEXT("Cooked.%s"), *Output.ToString())));
+    }
+    const FString Result = Output.IsNone() ? FString(TEXT("재료 소진")) : ULBDataLibrary::GetItemName(Output).ToString();
+    ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("요리 %s · %s (성공 확률 %d%%)"),
+        Success ? TEXT("성공") : TEXT("실패"), *Result, FMath::RoundToInt(Chance * 100.f)));
+    BP_OnInteracted(User);
+    ULBInteractionSubsystem::NotifyProgressChanged(this);
 }
