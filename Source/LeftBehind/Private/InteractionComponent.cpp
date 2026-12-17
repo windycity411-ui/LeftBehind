@@ -4,6 +4,7 @@
 #include "Interactable.h"
 #include "MountComponent.h"
 #include "LBWorldStateSubsystem.h"
+#include "LBInteractionSubsystem.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Controller.h"
 #include "Engine/World.h"
@@ -108,7 +109,11 @@ void UInteractionComponent::TryInteract()
 		}
 	}
 
-	AActor* Target = FocusedActor.Get();
+    // Letter dismissal keeps priority. Near the blue locker, E opens its own view.
+    if (auto* Sub = GetWorld()->GetSubsystem<ULBInteractionSubsystem>(); Sub && Sub->TryOpenLocker(GetOwner()))
+        return;
+
+    AActor* Target = FocusedActor.Get();
 	if (!Target || !Target->Implements<UInteractable>())
 	{
 		// 바라보는 대상이 없으면: 탈것에서 내리기

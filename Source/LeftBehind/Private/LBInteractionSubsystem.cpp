@@ -8,7 +8,6 @@
 #include "LBSaveGame.h"
 #include "ItemPickupActor.h"
 #include "LBFirstDay.h"
-#include "LBLocker.h"
 #include "LBBuiltStructure.h"
 #include "LBCropPlot.h"
 #include "MountComponent.h"
@@ -117,12 +116,8 @@ void ULBInteractionSubsystem::OnWorldBeginPlay(UWorld& InWorld)
         ZoomInAction = NewObject<UInputAction>(this);
         ZoomOutAction = NewObject<UInputAction>(this);
         InputContext->MapKey(MapAction, EKeys::M);
-        for (const FKey& Key : {EKeys::B, EKeys::LeftBracket, EKeys::RightBracket, EKeys::U, EKeys::Y})
-        {
-            auto* Action = NewObject<UInputAction>(this);
-            HomeActions.Add(Action);
-            InputContext->MapKey(Action, Key);
-        }
+        ReturnAction = NewObject<UInputAction>(this);
+        InputContext->MapKey(ReturnAction, EKeys::B);
         InputContext->MapKey(ZoomInAction, EKeys::Equals);
         InputContext->MapKey(ZoomInAction, EKeys::Add);
         InputContext->MapKey(ZoomOutAction, EKeys::Hyphen);
@@ -139,6 +134,7 @@ void ULBInteractionSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 void ULBInteractionSubsystem::Deinitialize()
 {
+    CloseLocker();
     ResolveHomeDialog(false);
     if (IsMapExpanded()) ToggleMap();
 	CloseMenu();
@@ -202,9 +198,7 @@ void ULBInteractionSubsystem::SetupController(APlayerController* PC)
 		EIC->BindAction(MenuAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ToggleMenu);
         if (MapAction)
         {
-            for (int32 Index = 0; Index < HomeActions.Num(); ++Index)
-                EIC->BindAction(HomeActions[Index].Get(), ETriggerEvent::Started, this,
-                    &ULBInteractionSubsystem::HomeKey, Index);
+            EIC->BindAction(ReturnAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::RequestReturn);
             EIC->BindAction(MapAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ToggleMap);
             EIC->BindAction(ZoomInAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ZoomIn);
             EIC->BindAction(ZoomOutAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ZoomOut);
@@ -219,7 +213,8 @@ void ULBInteractionSubsystem::SetupController(APlayerController* PC)
 
 void ULBInteractionSubsystem::HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
 {
-	if (OldPawn == HomeTraveler.Get()) ResolveHomeDialog(false);
+	if (OldPawn == LockerUser.Get()) CloseLocker();
+    if (OldPawn == HomeTraveler.Get()) ResolveHomeDialog(false);
     if (NewPawn)
 	{
 		SetupPawn(Cast<APlayerController>(NewPawn->GetController()), NewPawn);
@@ -569,7 +564,6 @@ bool ULBInteractionSubsystem::LoadProgress()
     if (HasBongdamMap())
     {
         HomeLocker = Save->HomeLocker;
-        SelectedItem = NAME_None;
         ApplyHome(Save->HomeWay);
     }
 
@@ -857,6 +851,7 @@ void ULBInteractionSubsystem::ZoomOut()
 
 void ULBInteractionSubsystem::ToggleMenu()
 {
+    if (LockerWidget.IsValid()) { CloseLocker(); return; }
     if (HomeDialog.IsValid()) { ResolveHomeDialog(false); return; }
     if (IsMapExpanded()) { ToggleMap(); return; }
 	if (IsMenuOpen())
@@ -956,6 +951,7 @@ ALBInterior* ULBInteractionSubsystem::CurrentRoom() const
 
 void ULBInteractionSubsystem::ApplyHome(int32 Way)
 {
+    CloseLocker();
     ResolveHomeDialog(false);
     HomeRooms.Reset();
     ALBInterior* Choice = nullptr;
@@ -982,68 +978,16 @@ void ULBInteractionSubsystem::ApplyHome(int32 Way)
     }
 }
 
-TArray<FName> ULBInteractionSubsystem::LockerItems() const
-{
-    TArray<FName> Ids;
-    if (PlayerInventory.IsValid())
-        for (const auto& Entry : PlayerInventory->GetEntries()) Ids.AddUnique(Entry.ItemId);
-    for (const auto& Entry : HomeLocker) Ids.AddUnique(Entry.ItemId);
-    return Ids;
-}
-
 FString ULBInteractionSubsystem::HomePanel() const
 {
-    if (HomeDialog.IsValid()) return {};
+    if (HomeDialog.IsValid() || LockerWidget.IsValid()) return {};
     const auto* Room = CurrentRoom();
     if (!Room) return {};
-    if (!Room->bHome)
-        return Room->Title + TEXT("   P 메뉴에서 거점 이전 · B 귀환");
-    if (!Room->NearLocker(Cast<APawn>(PlayerInventory->GetOwner())))
-        return Room->Title + TEXT("   파란 창고 · 주황 조리대 E · 녹색 매트 E");
-    const auto Ids = LockerItems();
-    if (Ids.IsEmpty()) return TEXT("개인 창고   가방과 창고가 비어 있습니다");
-    const int32 Index = FMath::Max(0, Ids.IndexOfByKey(SelectedItem));
-    const FName Id = Ids[Index];
-    int32 Stored = 0;
-    for (const auto& E : HomeLocker) if (E.ItemId == Id) Stored += E.Count;
-    return FString::Printf(TEXT("개인 창고  %d/%d칸     [ ] 품목 %d/%d\n%s    가방 %d · 창고 %d     U 맡기기 / Y 꺼내기 (1개)"),
-        HomeLocker.Num(), LBLocker::Capacity, Index+1, Ids.Num(),
-        *ULBDataLibrary::GetItemName(Id).ToString(), PlayerInventory->GetCount(Id), Stored);
+    if (!Room->bHome) return Room->Title + TEXT("   P 메뉴에서 거점 이전 · B 귀환");
+    return Room->Title + TEXT("   파란 창고 E · 주황 조리대 E · 녹색 매트 E");
 }
 
-void ULBInteractionSubsystem::HomeKey(int32 Command)
+void ULBInteractionSubsystem::RequestReturn()
 {
-    if (HomeDialog.IsValid()) return;
-    if (Command == 0) { OpenHomeDialog(false); return; }
-    auto* Room = CurrentRoom();
-    if (!Room) return;
-    if (bSlotReadFailed) { AddMessage(TEXT("저장 파일 오류로 창고 변경을 중단했습니다.")); return; }
-    auto* Inv = PlayerInventory.Get();
-    if (!Room->bHome || !Room->NearLocker(Cast<APawn>(Inv->GetOwner()))) return;
-    const auto Ids = LockerItems();
-    if (Ids.IsEmpty()) return;
-    const int32 Index = FMath::Max(0, Ids.IndexOfByKey(SelectedItem));
-    if (Command == 1 || Command == 2)
-    {
-        SelectedItem = Ids[(Index + Ids.Num() + (Command == 1 ? -1 : 1)) % Ids.Num()];
-        return;
-    }
-    SelectedItem = Ids[Index];
-    auto Bag = Inv->GetEntries();
-    const bool Deposit = Command == 3;
-    auto& From = Deposit ? Bag : HomeLocker;
-    auto& To = Deposit ? HomeLocker : Bag;
-    if (!From.ContainsByPredicate([this](const FInventoryEntry& E){ return E.ItemId == SelectedItem; }))
-    {
-        AddMessage(Deposit ? TEXT("가방에 없는 물품입니다.") : TEXT("창고에 없는 물품입니다."));
-        return;
-    }
-    if (!LBLocker::MoveOne(From, To, SelectedItem, Deposit ? LBLocker::Capacity : Inv->MaxSlots,
-                           ULBDataLibrary::GetItemMaxStack(SelectedItem)))
-    {
-        AddMessage(Deposit ? TEXT("창고에 공간이 없습니다.") : TEXT("가방에 공간이 없습니다."));
-        return;
-    }
-    Inv->RestoreEntries(Bag);
-    NotifyProgressChanged(this);
+    if (!LockerWidget.IsValid()) OpenHomeDialog(false);
 }

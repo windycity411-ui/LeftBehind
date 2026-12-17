@@ -53,7 +53,12 @@ public:
 	static const FString SaveSlotName;
 
 	// ── UI 데이터 (SLBHud / SLBPauseMenu 가 읽음) ──
-	FText GetPromptText() const { return CurrentPrompt; }
+	FText GetPromptText() const
+    {
+        if (LockerWidget.IsValid() || HomeDialog.IsValid()) return FText::GetEmpty();
+        if (CanUseLocker()) return FText::FromString(TEXT("개인 창고 열기"));
+        return CurrentPrompt;
+    }
 	bool GetMessageLine(int32 Index, FString& OutText, float& OutAlpha) const;
 	bool IsSkillsPanelOpen() const { return bShowSkills; }
 	bool GetSkillInfo(int32 Index, FText& OutName, FText& OutStage, float& OutProgress, FText& OutDetail) const;
@@ -87,12 +92,20 @@ public:
     int32 MapZoom() const { return Zoom; }
 
     FString HomePanel() const;
+    bool TryOpenLocker(AActor* User);
+    void CloseLocker();
+    bool CanUseLocker() const;
+    TArray<FInventoryEntry> LockerSide(bool Bag) const;
+    FString DropStack(bool FromBag, int32 Index, FInventoryEntry Expected, bool Single);
     void MenuRelocate();
     void ResolveHomeDialog(bool Confirm);
 
 private:
     UPROPERTY() TArray<FInventoryEntry> HomeLocker;
-    UPROPERTY() TArray<TObjectPtr<UInputAction>> HomeActions;
+    UPROPERTY() TObjectPtr<UInputAction> ReturnAction;
+    TSharedPtr<SWidget> LockerWidget;
+    TWeakObjectPtr<APlayerController> LockerController;
+    TWeakObjectPtr<APawn> LockerUser;
     int32 HomeWay = 1230233406;
     void OpenHomeDialog(bool Relocate);
     TSharedPtr<SWidget> HomeDialog;
@@ -100,12 +113,10 @@ private:
     TWeakObjectPtr<APawn> HomeTraveler;
     TWeakObjectPtr<ALBInterior> HomeTarget;
     bool bRelocating = false;
-    FName SelectedItem;
     TArray<TWeakObjectPtr<ALBInterior>> HomeRooms;
     ALBInterior* CurrentRoom() const;
     void ApplyHome(int32 Way);
-    void HomeKey(int32 Command);
-    TArray<FName> LockerItems() const;
+    void RequestReturn();
     bool TrySaveProgress();
     bool bSlotReadFailed = false;
     TSharedPtr<SWidget> ExpandedMap;

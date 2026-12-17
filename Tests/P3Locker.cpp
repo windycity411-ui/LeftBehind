@@ -34,7 +34,13 @@ struct Slots : std::vector<Entry>
 
 int main()
 {
-    using LBLocker::MoveOne;
+    using LBLocker::Drop;
+    auto MoveOne = [](Slots& From, Slots& To, Key Id, int Limit, int Stack)
+    {
+        for (int I = From.Num() - 1; I >= 0; --I)
+            if (From[I].ItemId == Id) return LBLocker::Drop(From, To, I, From[I], true, Limit, Stack);
+        return false;
+    };
     const Key A{1}, B{2};
     Slots Bag{{A,1}}, Full(LBLocker::Capacity, Entry{B,3});
     assert(!MoveOne(Bag, Bag, A, 12, 3));
@@ -78,5 +84,43 @@ int main()
         }
         ++Cases;
     }
-    std::printf("P3 locker: %d cases and boundary checks passed\n", Cases);
+    int Drags = 0;
+    for (const auto& X : States)
+    for (const auto& Y : States)
+    for (int I = 0; I < X.Num(); ++I)
+    for (bool Single : {false, true})
+    {
+        Slots From = X, To = Y;
+        const Entry Selected = X[I];
+        const int Amount = Single ? 1 : Selected.Count;
+        int Capacity = (2 - Y.Num()) * 3;
+        for (auto E : Y) if (E.ItemId == Selected.ItemId) Capacity += 3 - E.Count;
+        const bool Ok = Drop(From, To, I, Selected, Single, 2, 3);
+        assert(Ok == (Capacity >= Amount));
+        if (!Ok) assert(From == X && To == Y);
+        else
+        {
+            Slots Remaining = X;
+            Remaining[I].Count -= Amount;
+            if (!Remaining[I].Count) Remaining.RemoveAt(I);
+            assert(From == Remaining && To.Num() <= 2);
+            for (auto E : To) assert(E.Count > 0 && E.Count <= 3);
+            for (Key K : {A,B})
+                assert(From.Total(K) + To.Total(K) == X.Total(K) + Y.Total(K));
+        }
+        ++Drags;
+    }
+    Slots Origin{{A,3},{A,2}}, Target{{A,2},{B,3}};
+    const auto Before = Origin, Other = Target;
+    assert(!Drop(Origin, Target, -1, Entry{A,3}, false, 2, 3));
+    assert(!Drop(Origin, Target, 2, Entry{A,3}, false, 2, 3));
+    assert(!Drop(Origin, Target, 1, Entry{B,2}, true, 2, 3));
+    assert(!Drop(Origin, Target, 0, Entry{A,1}, true, 2, 3));
+    assert(!Drop(Origin, Origin, 0, Origin[0], true, 2, 3));
+    assert(!Drop(Origin, Target, 0, Origin[0], false, 2, 3));
+    assert(Origin == Before && Target == Other);
+    assert(Drop(Origin, Target, 0, Origin[0], true, 2, 3));
+    assert(!Drop(Origin, Target, 0, Before[0], true, 2, 3));
+    assert(Origin.Total(A) == 4 && Target.Total(A) == 3);
+    std::printf("P3 locker: %d single cases, %d drag cases and boundary checks passed\n", Cases, Drags);
 }
