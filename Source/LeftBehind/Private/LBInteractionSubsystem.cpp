@@ -8,6 +8,7 @@
 #include "LBSaveGame.h"
 #include "ItemPickupActor.h"
 #include "LBFirstDay.h"
+#include "LBLocker.h"
 #include "LBBuiltStructure.h"
 #include "LBCropPlot.h"
 #include "MountComponent.h"
@@ -116,6 +117,12 @@ void ULBInteractionSubsystem::OnWorldBeginPlay(UWorld& InWorld)
         ZoomInAction = NewObject<UInputAction>(this);
         ZoomOutAction = NewObject<UInputAction>(this);
         InputContext->MapKey(MapAction, EKeys::M);
+        for (const FKey& Key : {EKeys::B, EKeys::LeftBracket, EKeys::RightBracket, EKeys::U, EKeys::Y})
+        {
+            auto* Action = NewObject<UInputAction>(this);
+            HomeActions.Add(Action);
+            InputContext->MapKey(Action, Key);
+        }
         InputContext->MapKey(ZoomInAction, EKeys::Equals);
         InputContext->MapKey(ZoomInAction, EKeys::Add);
         InputContext->MapKey(ZoomOutAction, EKeys::Hyphen);
@@ -194,6 +201,9 @@ void ULBInteractionSubsystem::SetupController(APlayerController* PC)
 		EIC->BindAction(MenuAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ToggleMenu);
         if (MapAction)
         {
+            for (int32 Index = 0; Index < HomeActions.Num(); ++Index)
+                EIC->BindAction(HomeActions[Index].Get(), ETriggerEvent::Started, this,
+                    &ULBInteractionSubsystem::HomeKey, Index);
             EIC->BindAction(MapAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ToggleMap);
             EIC->BindAction(ZoomInAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ZoomIn);
             EIC->BindAction(ZoomOutAction, ETriggerEvent::Started, this, &ULBInteractionSubsystem::ZoomOut);
@@ -266,7 +276,11 @@ void ULBInteractionSubsystem::SetupPawn(APlayerController* PC, APawn* Pawn)
 	{
 		bLoadedOnce = true;
         ALBInterior::Install(GetWorld());
-        if (HasBongdamMap()) AddMessage(TEXT("M 지도에서 J 상가 안내 · H 아파트 202동 귀환"));
+        if (HasBongdamMap())
+        {
+            ApplyHome(HomeWay);
+            AddMessage(TEXT("M 지도 J 상가 · H 내 거점 · 실내 B 거점 이전"));
+        }
 		if (LoadProgress())
 		{
 			AddMessage(TEXT("이어하기: 지난번 기억이 돌아왔다. (F8: 처음부터)"));
@@ -438,6 +452,11 @@ bool ULBInteractionSubsystem::TrySaveProgress()
         return false;
     }
 	Save->MapName = StableMapName(World->GetMapName());
+    if (HasBongdamMap())
+    {
+        Save->HomeWay = HomeWay;
+        Save->HomeLocker = HomeLocker;
+    }
 
 	if (const USkillComponent* Skills = PlayerSkills.Get())
 	{
@@ -545,6 +564,12 @@ bool ULBInteractionSubsystem::LoadProgress()
     if (bSlotReadFailed)
         AddMessage(TEXT("기존 맵 저장 파일을 읽지 못해 덮어쓰기를 차단했습니다."));
     if (!MatchesMap(Save, World)) return false;
+    if (HasBongdamMap())
+    {
+        HomeLocker = Save->HomeLocker;
+        SelectedItem = NAME_None;
+        ApplyHome(Save->HomeWay);
+    }
 
 	if (USkillComponent* Skills = PlayerSkills.Get())
 	{
@@ -911,4 +936,125 @@ void ULBInteractionSubsystem::MenuQuit()
     if (!TrySaveProgress()) { CloseMenu(); return; }
 	CloseMenu();
 	UKismetSystemLibrary::QuitGame(World, PC, EQuitPreference::Quit, false);
+}
+
+// [피티] P3 · A single locker follows the selected entrance. Never copy it between rooms.
+ALBInterior* ULBInteractionSubsystem::CurrentRoom() const
+{
+    if (!HasBongdamMap() || !PlayerInventory.IsValid() || IsMapExpanded() || IsMenuOpen() || bShowSkills)
+        return nullptr;
+    const auto* Pawn = Cast<APawn>(PlayerInventory->GetOwner());
+    if (!Pawn || !Pawn->IsLocallyControlled()) return nullptr;
+    if (auto* WS = ULBWorldStateSubsystem::Get(this); WS && WS->IsLetterVisible()) return nullptr;
+    for (const auto& Weak : HomeRooms)
+        if (auto* Room = Weak.Get(); Room && Room->ContainsPawn(Pawn)) return Room;
+    return nullptr;
+}
+
+void ULBInteractionSubsystem::ApplyHome(int32 Way)
+{
+    PendingWay = 0;
+    HomeRooms.Reset();
+    ALBInterior* Choice = nullptr;
+    ALBInterior* Fallback = nullptr;
+    for (TActorIterator<ALBInterior> It(GetWorld()); It; ++It)
+    {
+        HomeRooms.Add(*It);
+        if (It->WayId == Way) Choice = *It;
+        if (!Fallback || It->WayId == 1230233406) Fallback = *It;
+    }
+    if (!Choice) Choice = Fallback;
+    if (!Choice) return;
+    if (Way && Way != Choice->WayId)
+        AddMessage(TEXT("저장된 거점을 찾지 못해 창고를 이전했습니다 · ") + Choice->Title);
+    HomeWay = Choice->WayId;
+    for (const auto& Weak : HomeRooms)
+    {
+        auto* Room = Weak.Get();
+        if (!Room) continue;
+        if (Room->bHome && Destination.IsSet() &&
+            Destination.GetValue().Equals(FVector2D(Room->GetActorLocation()), 1.))
+            Destination = FVector2D(Choice->GetActorLocation());
+        Room->SetHome(Room == Choice);
+    }
+}
+
+TArray<FName> ULBInteractionSubsystem::LockerItems() const
+{
+    TArray<FName> Ids;
+    if (PlayerInventory.IsValid())
+        for (const auto& Entry : PlayerInventory->GetEntries()) Ids.AddUnique(Entry.ItemId);
+    for (const auto& Entry : HomeLocker) Ids.AddUnique(Entry.ItemId);
+    return Ids;
+}
+
+FString ULBInteractionSubsystem::HomePanel() const
+{
+    const auto* Room = CurrentRoom();
+    if (!Room) return {};
+    if (!Room->bHome)
+        return Room->Title + (PendingWay == Room->WayId && GetWorld()->GetTimeSeconds() <= ConfirmUntil
+            ? TEXT("   B 다시 눌러 창고와 거점 이전 확정") : TEXT("   B 거점 이전"));
+    if (!Room->NearLocker(Cast<APawn>(PlayerInventory->GetOwner())))
+        return Room->Title + TEXT("   파란 창고 · 주황 조리대 E · 녹색 매트 E");
+    const auto Ids = LockerItems();
+    if (Ids.IsEmpty()) return TEXT("개인 창고   가방과 창고가 비어 있습니다");
+    const int32 Index = FMath::Max(0, Ids.IndexOfByKey(SelectedItem));
+    const FName Id = Ids[Index];
+    int32 Stored = 0;
+    for (const auto& E : HomeLocker) if (E.ItemId == Id) Stored += E.Count;
+    return FString::Printf(TEXT("개인 창고  %d/%d칸     [ ] 품목 %d/%d\n%s    가방 %d · 창고 %d     U 맡기기 / Y 꺼내기 (1개)"),
+        HomeLocker.Num(), LBLocker::Capacity, Index+1, Ids.Num(),
+        *ULBDataLibrary::GetItemName(Id).ToString(), PlayerInventory->GetCount(Id), Stored);
+}
+
+void ULBInteractionSubsystem::HomeKey(int32 Command)
+{
+    auto* Room = CurrentRoom();
+    if (!Room) return;
+    if (bSlotReadFailed) { AddMessage(TEXT("저장 파일 오류로 거점 변경을 중단했습니다.")); return; }
+    if (Command == 0)
+    {
+        if (Room->bHome) { AddMessage(TEXT("현재 거점입니다.")); return; }
+        const double Now = GetWorld()->GetTimeSeconds();
+        if (PendingWay != Room->WayId || Now > ConfirmUntil)
+        {
+            PendingWay = Room->WayId;
+            ConfirmUntil = Now + 5.;
+            AddMessage(Room->Title + TEXT(" · 5초 안에 B를 다시 누르면 창고도 함께 이전합니다."));
+            return;
+        }
+        ApplyHome(Room->WayId);
+        AddMessage(TEXT("거점 이전 · ") + Room->Title);
+        NotifyProgressChanged(this);
+        return;
+    }
+    auto* Inv = PlayerInventory.Get();
+    if (!Room->bHome || !Room->NearLocker(Cast<APawn>(Inv->GetOwner()))) return;
+    const auto Ids = LockerItems();
+    if (Ids.IsEmpty()) return;
+    const int32 Index = FMath::Max(0, Ids.IndexOfByKey(SelectedItem));
+    if (Command == 1 || Command == 2)
+    {
+        SelectedItem = Ids[(Index + Ids.Num() + (Command == 1 ? -1 : 1)) % Ids.Num()];
+        return;
+    }
+    SelectedItem = Ids[Index];
+    auto Bag = Inv->GetEntries();
+    const bool Deposit = Command == 3;
+    auto& From = Deposit ? Bag : HomeLocker;
+    auto& To = Deposit ? HomeLocker : Bag;
+    if (!From.ContainsByPredicate([this](const FInventoryEntry& E){ return E.ItemId == SelectedItem; }))
+    {
+        AddMessage(Deposit ? TEXT("가방에 없는 물품입니다.") : TEXT("창고에 없는 물품입니다."));
+        return;
+    }
+    if (!LBLocker::MoveOne(From, To, SelectedItem, Deposit ? LBLocker::Capacity : Inv->MaxSlots,
+                           ULBDataLibrary::GetItemMaxStack(SelectedItem)))
+    {
+        AddMessage(Deposit ? TEXT("창고에 공간이 없습니다.") : TEXT("가방에 공간이 없습니다."));
+        return;
+    }
+    Inv->RestoreEntries(Bag);
+    NotifyProgressChanged(this);
 }

@@ -16,7 +16,11 @@ public:
     FVector2D FootprintCenter;
     FVector2D FootprintHalf;
     FString Title;
+    int32 WayId = 0;
     bool bHome = false;
+    void SetHome(bool Active);
+    bool ContainsPawn(const APawn* Pawn) const;
+    bool NearLocker(const APawn* Pawn) const;
     bool bShop = false;
     bool HasSupplies() const;
     TWeakObjectPtr<class AItemPickupActor> Pickup;
@@ -27,6 +31,9 @@ public:
 
 private:
     bool bWasInside = false;
+    TWeakObjectPtr<class ABedActor> Bed;
+    TWeakObjectPtr<class ACampfireActor> Stove;
+    UPROPERTY() TObjectPtr<class UStaticMeshComponent> Locker;
     UPROPERTY() TObjectPtr<class UMaterial> Surface;
     bool Build(class AStaticMeshActor* Original, double Offset, bool bResidential, FName Supply, int32 Way);
 };

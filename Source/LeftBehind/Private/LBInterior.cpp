@@ -3,6 +3,7 @@
 #include "LBInteractionSubsystem.h"
 #include "ItemPickupActor.h"
 #include "BedActor.h"
+#include "CampfireActor.h"
 #include "ZoneVolume.h"
 #include "Components/BoxComponent.h"
 #include "Materials/Material.h"
@@ -119,6 +120,7 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
         Part->SetCollisionProfileName(TEXT("BlockAll"));
         Part->SetMaterial(0,Material ? Material : Original->GetStaticMeshComponent()->GetMaterial(0));
         Part->RegisterComponent();
+        return Part;
     };
     // X goes into the building. Leave the original ground and a clear central aisle.
     Box({Depth/2,0,2.5},{Depth,Width,5},Tint(FLinearColor(0.15f,0.17f,0.18f)));
@@ -185,7 +187,7 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     auto* Item = GetWorld()->SpawnActor<AItemPickupActor>(ItemPoint,GetActorRotation(),Params);
     if (!Item) return false;
     Item->ItemId = Supply;
-    bHome = Way == 1230233406;
+    WayId = Way;
     bShop = !bResidential;
     Pickup = Item;
     Item->Count = (Supply == TEXT("InstantNoodles") || Supply == TEXT("Vegetables")) ? 2 : 1;
@@ -211,10 +213,9 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     Target->RegisterComponent();
     Target->SetWorldLocation(GetActorTransform().TransformPosition({700,145,108}));
 
-    if (bHome)
+    // [피티] P3 · only the chosen room exposes these facilities.
     {
-        // Use the existing side bench as a cot. Keep the central aisle clear.
-        const FVector At = GetActorTransform().TransformPosition({535,-489,76});
+        const FVector At = GetActorTransform().TransformPosition({535,-342,36});
         FActorSpawnParameters BedParams;
         BedParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
         auto* Cot = GetWorld()->SpawnActor<ABedActor>(At,GetActorRotation(),BedParams);
@@ -223,10 +224,11 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
             Item->Destroy();
             return false;
         }
+        Bed = Cot;
         Cot->Tags.AddUnique(TEXT("LB_HomeCot"));
         auto* Pad = Cot->FindComponentByClass<UStaticMeshComponent>();
         Pad->SetStaticMesh(Cube);
-        Pad->SetWorldScale3D(FVector(2.15,0.88,0.12));
+        Pad->SetWorldScale3D(FVector(2.15,0.88,0.60));
         Pad->SetMaterial(0,Tint(FLinearColor(0.12f,0.62f,0.48f)));
         Pad->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         auto* Aim = NewObject<UBoxComponent>(Cot,TEXT("CotTarget"));
@@ -239,7 +241,31 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
         Aim->SetGenerateOverlapEvents(false);
         Aim->SetCanEverAffectNavigation(false);
         Aim->RegisterComponent();
-        Aim->SetWorldLocation(At+FVector(0,0,42));
+        Aim->SetWorldLocation(At+FVector(0,0,62));
+
+        FActorSpawnParameters Kitchen;
+        Kitchen.Owner = this;
+        Kitchen.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto* Cooker = GetWorld()->SpawnActor<ACampfireActor>(
+            GetActorTransform().TransformPosition({905,-215,55}),GetActorRotation(),Kitchen);
+        if (!Cooker)
+        {
+            Cot->Destroy();
+            Item->Destroy();
+            return false;
+        }
+        Stove = Cooker;
+        auto* Top = Cooker->FindComponentByClass<UStaticMeshComponent>();
+        Top->SetStaticMesh(Cube);
+        Top->SetMaterial(0,Tint(FLinearColor(0.98f,0.24f,0.05f)));
+        Top->SetWorldScale3D(FVector(1.15,1.35,1.0));
+        Top->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Top->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Top->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Locker = Box({240,320,56},{110,125,102},Tint(FLinearColor(0.04f,0.35f,0.92f)));
+        // Never trap the player if B is confirmed at the future locker position.
+        Locker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        SetHome(false);
     }
 
     // Replace only this building's placeholder trigger with a room-sized shelter.
@@ -261,6 +287,33 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
         break;
     }
     return true;
+}
+
+void ALBInterior::SetHome(bool Active)
+{
+    bHome = Active;
+    Locker->SetVisibility(Active);
+    for (AInteractableActor* Facility : {static_cast<AInteractableActor*>(Bed.Get()),
+                                         static_cast<AInteractableActor*>(Stove.Get())})
+    {
+        if (!Facility) continue;
+        Facility->bInteractionEnabled = Active;
+        Facility->SetActorHiddenInGame(!Active);
+        Facility->SetActorEnableCollision(Active);
+    }
+}
+
+bool ALBInterior::ContainsPawn(const APawn* Pawn) const
+{
+    if (!Pawn) return false;
+    const FVector P = GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation());
+    return P.Z >= -30 && P.Z <= Height && P.X > 70 && P.X < Depth && FMath::Abs(P.Y) < Width/2;
+}
+
+bool ALBInterior::NearLocker(const APawn* Pawn) const
+{
+    return bHome && ContainsPawn(Pawn) && FVector::DistSquared(Pawn->GetActorLocation(),
+        Locker->GetComponentLocation()) <= 200. * 200.;
 }
 
 bool ALBInterior::HasSupplies() const
@@ -293,7 +346,7 @@ void ALBInterior::Tick(float DeltaSeconds)
         bWasInside = false;
         return;
     }
-    const bool Inside = P.X>70 && P.X<Depth && FMath::Abs(P.Y)<Width/2;
+    const bool Inside = ContainsPawn(Pawn);
     if (!WS->HasFlag(FoundKey))
     {
         WS->AddFlag(FoundKey);
@@ -308,7 +361,7 @@ void ALBInterior::Tick(float DeltaSeconds)
         ULBInteractionSubsystem::PushMessage(this,Title+Status);
         if (bHome)
         {
-            ULBInteractionSubsystem::PushMessage(this,TEXT("202동 · F 식사 · 19시 이후 녹색 매트 E 취침"));
+            ULBInteractionSubsystem::PushMessage(this,TEXT("내 거점 · F 식사 · 19시 이후 녹색 매트 E 취침"));
             ULBInteractionSubsystem::NotifyProgressChanged(this);
         }
     }

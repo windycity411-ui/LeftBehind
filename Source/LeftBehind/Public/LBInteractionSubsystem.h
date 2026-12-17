@@ -6,9 +6,11 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "SkillTypes.h"
 #include "LBInteractionSubsystem.generated.h"
 
 class APlayerController;
+class ALBInterior;
 class APawn;
 class UInputAction;
 class UInputMappingContext;
@@ -84,7 +86,20 @@ public:
     TOptional<FVector2D> GetDestination() const { return Destination; }
     int32 MapZoom() const { return Zoom; }
 
+    FString HomePanel() const;
+
 private:
+    UPROPERTY() TArray<FInventoryEntry> HomeLocker;
+    UPROPERTY() TArray<TObjectPtr<UInputAction>> HomeActions;
+    int32 HomeWay = 1230233406;
+    int32 PendingWay = 0;
+    double ConfirmUntil = 0;
+    FName SelectedItem;
+    TArray<TWeakObjectPtr<ALBInterior>> HomeRooms;
+    ALBInterior* CurrentRoom() const;
+    void ApplyHome(int32 Way);
+    void HomeKey(int32 Command);
+    TArray<FName> LockerItems() const;
     bool TrySaveProgress();
     bool bSlotReadFailed = false;
     TSharedPtr<SWidget> ExpandedMap;
