@@ -34,6 +34,8 @@ class LEFTBEHIND_API ULBSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
+	// Keep the legacy default for pre-versioned saves. Set explicitly on write.
+	static constexpr int32 CurrentVersion = 2;
 	UPROPERTY()
 	int32 Version = 1;
 

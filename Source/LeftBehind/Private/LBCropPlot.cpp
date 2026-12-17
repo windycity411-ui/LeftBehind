@@ -98,7 +98,7 @@ FText ALBCropPlot::GetInteractionText_Implementation() const
     if (Growth>=1.f)
     {
         const auto* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-        const auto* Pawn = PC ? PC->GetPawn() : nullptr;
+        const auto* Pawn = PC ? PC->GetPawn().Get() : nullptr;
         const auto* Skills = Pawn ? Pawn->FindComponentByClass<USkillComponent>() : nullptr;
         const FString Hint = Skills ? Skills->ActionHint(TEXT("Farming"), 2, ESkillStage::Studied) : FString();
         return FText::FromString(FString::Printf(TEXT("%s 수확 · %s"), Crop, *Hint));

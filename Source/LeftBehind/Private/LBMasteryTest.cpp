@@ -24,6 +24,7 @@ bool FLBMasteryTest::RunTest(const FString&)
     TestEqual(TEXT("two complete searches"),Skills->SearchBonus(),1);
 
     auto* Save = NewObject<ULBSaveGame>();
+    Save->Version=ULBSaveGame::CurrentVersion;
     Save->Skills=Skills->GetSkills();
     Save->RunLayout.Seed=75;
     Save->RunLayout.Visitor=2;
@@ -37,6 +38,7 @@ bool FLBMasteryTest::RunTest(const FString&)
     if (!TestTrue(TEXT("serialize"),UGameplayStatics::SaveGameToMemory(Save,Bytes))) return false;
     const auto* Copy=Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
     if (!TestNotNull(TEXT("deserialize"),Copy)) return false;
+    TestEqual(TEXT("save version"), Copy->Version, ULBSaveGame::CurrentVersion);
     TestTrue(TEXT("same run"),Copy->RunLayout.Seed==75 && Copy->RunLayout.Visitor==2 &&
         Copy->RunLayout.RoomBooks.FindRef(Copy->RunLayout.VisitorWay)==TEXT("FarmDiary"));
     TestTrue(TEXT("partial stock"),Copy->RunLayout.Supplies.FindRef(Key)==TEXT("Vegetables") &&

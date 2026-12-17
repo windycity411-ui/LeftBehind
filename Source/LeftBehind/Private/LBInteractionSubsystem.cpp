@@ -286,8 +286,12 @@ void ULBInteractionSubsystem::SetupPawn(APlayerController* PC, APawn* Pawn)
 		{
 			if (!bSlotReadFailed)
             {
-                RunLayout.Generate(GetWorld());
-                RunLayout.Apply(GetWorld());
+                if (HasBongdamMap())
+                {
+                    RunLayout.Generate(GetWorld());
+                    RunLayout.Apply(GetWorld());
+                    UE_LOG(LogTemp, Display, TEXT("[LB Run] seed=%u supplies=%d books=%d"), RunLayout.Seed, RunLayout.Supplies.Num(), RunLayout.RoomBooks.Num());
+                }
                 AddMessage(TEXT("새 회차 · Tab에서 기술을 익히는 방법을 확인하세요."));
                 NotifyProgressChanged(this);
             }
@@ -455,6 +459,7 @@ bool ULBInteractionSubsystem::TrySaveProgress()
         AddMessage(TEXT("저장 데이터를 만들지 못했습니다."));
         return false;
     }
+	Save->Version = ULBSaveGame::CurrentVersion;
 	Save->MapName = StableMapName(World->GetMapName());
     Save->RunLayout = RunLayout;
     if (HasBongdamMap())
@@ -569,11 +574,17 @@ bool ULBInteractionSubsystem::LoadProgress()
     if (bSlotReadFailed)
         AddMessage(TEXT("기존 맵 저장 파일을 읽지 못해 덮어쓰기를 차단했습니다."));
     if (!MatchesMap(Save, World)) return false;
+    if (Save->Version > ULBSaveGame::CurrentVersion)
+    {
+        bSlotReadFailed = true;
+        AddMessage(TEXT("더 새로운 버전의 저장 파일입니다. 덮어쓰기를 차단했습니다."));
+        return false;
+    }
     // Restore item identities and initial quantities BEFORE applying stock/consumption.
-    RunLayout = Save->RunLayout;
-    RunLayout.Apply(World);
     if (HasBongdamMap())
     {
+        RunLayout = Save->RunLayout;
+        RunLayout.Apply(World);
         HomeLocker = Save->HomeLocker;
         ApplyHome(Save->HomeWay);
     }
@@ -695,6 +706,7 @@ bool ULBInteractionSubsystem::LoadProgress()
             else UE_LOG(LogTemp, Warning, TEXT("Saved crop plot missing: %s"), *State.StableId.ToString());
         }
     }
+    UE_LOG(LogTemp, Display, TEXT("[LB Loaded] version=%d seed=%u day=%d items=%d locker=%d"), Save->Version, RunLayout.Seed, Save->Day, Save->Inventory.Num(), HomeLocker.Num());
     return true;
 }
 

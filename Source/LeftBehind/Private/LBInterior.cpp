@@ -292,7 +292,7 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
 void ALBInterior::SetHome(bool Active)
 {
     bHome = Active;
-    Locker->SetVisibility(Active);
+    if (Locker) Locker->SetVisibility(Active);
     for (AInteractableActor* Facility : {static_cast<AInteractableActor*>(Bed.Get()),
                                          static_cast<AInteractableActor*>(Stove.Get())})
     {
@@ -312,7 +312,7 @@ bool ALBInterior::ContainsPawn(const APawn* Pawn) const
 
 bool ALBInterior::NearLocker(const APawn* Pawn) const
 {
-    return bHome && ContainsPawn(Pawn) && FVector::DistSquared(Pawn->GetActorLocation(),
+    return bHome && Locker && ContainsPawn(Pawn) && FVector::DistSquared(Pawn->GetActorLocation(),
         Locker->GetComponentLocation()) <= 200. * 200.;
 }
 

@@ -109,11 +109,13 @@ void UInteractionComponent::TryInteract()
 		}
 	}
 
-    // Letter dismissal keeps priority. Near the blue locker, E opens its own view.
-    if (auto* Sub = GetWorld()->GetSubsystem<ULBInteractionSubsystem>(); Sub && Sub->TryOpenLocker(GetOwner()))
-        return;
-
+    // Respect an explicit interaction prompt before the proximity-only locker.
     AActor* Target = FocusedActor.Get();
+    if (!Target)
+    {
+        if (auto* Sub = GetWorld()->GetSubsystem<ULBInteractionSubsystem>(); Sub && Sub->TryOpenLocker(GetOwner()))
+            return;
+    }
 	if (!Target || !Target->Implements<UInteractable>())
 	{
 		// 바라보는 대상이 없으면: 탈것에서 내리기

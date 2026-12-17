@@ -7,6 +7,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/SCompoundWidget.h"
+#include "InputCoreTypes.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -23,6 +25,32 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+    class SLBKitchenKeys final : public SCompoundWidget
+    {
+    public:
+        SLATE_BEGIN_ARGS(SLBKitchenKeys) {}
+            SLATE_DEFAULT_SLOT(FArguments, Content)
+            SLATE_EVENT(FSimpleDelegate, OnDismiss)
+        SLATE_END_ARGS()
+        void Construct(const FArguments& Args)
+        {
+            Dismiss = Args._OnDismiss;
+            ChildSlot[Args._Content.Widget];
+        }
+        virtual FReply OnPreviewKeyDown(const FGeometry&, const FKeyEvent& Event) override
+        {
+            if (Event.GetKey() != EKeys::Escape && Event.GetKey() != EKeys::E)
+                return FReply::Unhandled();
+            if (!Event.IsRepeat()) Dismiss.ExecuteIfBound();
+            return FReply::Handled();
+        }
+    private:
+        FSimpleDelegate Dismiss;
+    };
+}
 
 ACampfireActor::ACampfireActor()
 {
@@ -138,7 +166,10 @@ void ACampfireActor::Interact_Implementation(AActor* User)
             if (auto* Fire = WeakFire.Get()) Fire->CloseKitchen();
             return FReply::Handled();
         });
-    KitchenMenu = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+    KitchenMenu = SNew(SLBKitchenKeys)
+        .OnDismiss_Lambda([WeakFire]() { if (auto* Fire = WeakFire.Get()) Fire->CloseKitchen(); })
+    [
+    SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
     [
         SNew(SBorder).Padding(18)
         [
@@ -148,6 +179,7 @@ void ACampfireActor::Interact_Implementation(AActor* User)
             [SNew(SBox).WidthOverride(440).HeightOverride(320)[SNew(SScrollBox)+SScrollBox::Slot()[Rows]]]
             + SVerticalBox::Slot().AutoHeight()[Close]
         ]
+    ]
     ];
     Viewport->AddViewportWidgetContent(KitchenMenu.ToSharedRef(), 60);
     FInputModeUIOnly Mode;

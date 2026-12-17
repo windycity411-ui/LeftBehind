@@ -100,7 +100,7 @@ void FLBRunLayout::Generate(UWorld* World)
         // Keep rice at the starting apartment and tools at their authored locations.
         const int32 Count = Id==TEXT("Vegetables") ? 3+int32(Rng.Pick(2)) :
             Id==TEXT("InstantNoodles") ? 2+int32(Rng.Pick(2)) :
-            Id==TEXT("Rice") ? 1+int32(Rng.Pick(2)) : 1;
+            1;
         Stock.Add(Key,Count);
     }
 }
@@ -146,7 +146,7 @@ void FLBRunLayout::Apply(UWorld* World) const
             else UE_LOG(LogTemp,Warning,TEXT("P5 missing record %s"),*Id->ToString());
         }
         if (VisitorWay!=Way || !Visitor) continue;
-        auto* Person=RoomActor<ACompanionActor>(*It,FName(TEXT("LB_RunVisitor")),FVector(365,-325,90));
+        auto* Person=RoomActor<ACompanionActor>(*It,FName(TEXT("LB_RunVisitor")),FVector(235,-325,90));
         if (!Person) continue;
         Person->CompanionId=Visitor==1 ? FName(TEXT("Run.Harin")) : FName(TEXT("Run.Jun"));
         Person->DisplayName=FText::FromString(Visitor==1 ? TEXT("하린") : TEXT("준"));

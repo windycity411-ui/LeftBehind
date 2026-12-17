@@ -57,7 +57,7 @@ public:
 	FText GetPromptText() const
     {
         if (LockerWidget.IsValid() || HomeDialog.IsValid()) return FText::GetEmpty();
-        if (CanUseLocker()) return FText::FromString(TEXT("개인 창고 열기"));
+        if (CurrentPrompt.IsEmpty() && CanUseLocker()) return FText::FromString(TEXT("개인 창고 열기"));
         return CurrentPrompt;
     }
 	bool GetMessageLine(int32 Index, FString& OutText, float& OutAlpha) const;
