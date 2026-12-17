@@ -87,13 +87,19 @@ public:
     int32 MapZoom() const { return Zoom; }
 
     FString HomePanel() const;
+    void MenuRelocate();
+    void ResolveHomeDialog(bool Confirm);
 
 private:
     UPROPERTY() TArray<FInventoryEntry> HomeLocker;
     UPROPERTY() TArray<TObjectPtr<UInputAction>> HomeActions;
     int32 HomeWay = 1230233406;
-    int32 PendingWay = 0;
-    double ConfirmUntil = 0;
+    void OpenHomeDialog(bool Relocate);
+    TSharedPtr<SWidget> HomeDialog;
+    TWeakObjectPtr<APlayerController> HomeController;
+    TWeakObjectPtr<APawn> HomeTraveler;
+    TWeakObjectPtr<ALBInterior> HomeTarget;
+    bool bRelocating = false;
     FName SelectedItem;
     TArray<TWeakObjectPtr<ALBInterior>> HomeRooms;
     ALBInterior* CurrentRoom() const;

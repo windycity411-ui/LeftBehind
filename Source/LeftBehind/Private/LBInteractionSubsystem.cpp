@@ -139,6 +139,7 @@ void ULBInteractionSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 void ULBInteractionSubsystem::Deinitialize()
 {
+    ResolveHomeDialog(false);
     if (IsMapExpanded()) ToggleMap();
 	CloseMenu();
 	RemoveHud();
@@ -218,7 +219,8 @@ void ULBInteractionSubsystem::SetupController(APlayerController* PC)
 
 void ULBInteractionSubsystem::HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
 {
-	if (NewPawn)
+	if (OldPawn == HomeTraveler.Get()) ResolveHomeDialog(false);
+    if (NewPawn)
 	{
 		SetupPawn(Cast<APlayerController>(NewPawn->GetController()), NewPawn);
 	}
@@ -279,7 +281,7 @@ void ULBInteractionSubsystem::SetupPawn(APlayerController* PC, APawn* Pawn)
         if (HasBongdamMap())
         {
             ApplyHome(HomeWay);
-            AddMessage(TEXT("M 지도 J 상가 · H 내 거점 · 실내 B 거점 이전"));
+            AddMessage(TEXT("M 지도 J 상가 · H 거점 안내 · B 즉시 귀환"));
         }
 		if (LoadProgress())
 		{
@@ -855,6 +857,7 @@ void ULBInteractionSubsystem::ZoomOut()
 
 void ULBInteractionSubsystem::ToggleMenu()
 {
+    if (HomeDialog.IsValid()) { ResolveHomeDialog(false); return; }
     if (IsMapExpanded()) { ToggleMap(); return; }
 	if (IsMenuOpen())
 	{
@@ -953,7 +956,7 @@ ALBInterior* ULBInteractionSubsystem::CurrentRoom() const
 
 void ULBInteractionSubsystem::ApplyHome(int32 Way)
 {
-    PendingWay = 0;
+    ResolveHomeDialog(false);
     HomeRooms.Reset();
     ALBInterior* Choice = nullptr;
     ALBInterior* Fallback = nullptr;
@@ -990,11 +993,11 @@ TArray<FName> ULBInteractionSubsystem::LockerItems() const
 
 FString ULBInteractionSubsystem::HomePanel() const
 {
+    if (HomeDialog.IsValid()) return {};
     const auto* Room = CurrentRoom();
     if (!Room) return {};
     if (!Room->bHome)
-        return Room->Title + (PendingWay == Room->WayId && GetWorld()->GetTimeSeconds() <= ConfirmUntil
-            ? TEXT("   B 다시 눌러 창고와 거점 이전 확정") : TEXT("   B 거점 이전"));
+        return Room->Title + TEXT("   P 메뉴에서 거점 이전 · B 귀환");
     if (!Room->NearLocker(Cast<APawn>(PlayerInventory->GetOwner())))
         return Room->Title + TEXT("   파란 창고 · 주황 조리대 E · 녹색 매트 E");
     const auto Ids = LockerItems();
@@ -1010,25 +1013,11 @@ FString ULBInteractionSubsystem::HomePanel() const
 
 void ULBInteractionSubsystem::HomeKey(int32 Command)
 {
+    if (HomeDialog.IsValid()) return;
+    if (Command == 0) { OpenHomeDialog(false); return; }
     auto* Room = CurrentRoom();
     if (!Room) return;
-    if (bSlotReadFailed) { AddMessage(TEXT("저장 파일 오류로 거점 변경을 중단했습니다.")); return; }
-    if (Command == 0)
-    {
-        if (Room->bHome) { AddMessage(TEXT("현재 거점입니다.")); return; }
-        const double Now = GetWorld()->GetTimeSeconds();
-        if (PendingWay != Room->WayId || Now > ConfirmUntil)
-        {
-            PendingWay = Room->WayId;
-            ConfirmUntil = Now + 5.;
-            AddMessage(Room->Title + TEXT(" · 5초 안에 B를 다시 누르면 창고도 함께 이전합니다."));
-            return;
-        }
-        ApplyHome(Room->WayId);
-        AddMessage(TEXT("거점 이전 · ") + Room->Title);
-        NotifyProgressChanged(this);
-        return;
-    }
+    if (bSlotReadFailed) { AddMessage(TEXT("저장 파일 오류로 창고 변경을 중단했습니다.")); return; }
     auto* Inv = PlayerInventory.Get();
     if (!Room->bHome || !Room->NearLocker(Cast<APawn>(Inv->GetOwner()))) return;
     const auto Ids = LockerItems();

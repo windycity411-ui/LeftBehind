@@ -46,7 +46,13 @@ void SLBPauseMenu::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
 					[ MakeButton(NSLOCTEXT("LeftBehind", "MResume", "계속하기"), NSLOCTEXT("LeftBehind", "MResumeH", "P / Esc"), [W]() { if (W.IsValid()) W->CloseMenu(); }) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
-					[ MakeButton(NSLOCTEXT("LeftBehind", "MSave", "저장하기"), FText::GetEmpty(), [W]() { if (W.IsValid()) W->MenuSave(); }) ]
+					[
+                        SNew(SBox)
+                        .Visibility(W.IsValid() && W->HasBongdamMap() ? EVisibility::Visible : EVisibility::Collapsed)
+                        [ MakeButton(FText::FromString(TEXT("거점 이전")), FText::FromString(TEXT("현재 실내로")), [W]() { if (W.IsValid()) W->MenuRelocate(); }) ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
+                    [ MakeButton(NSLOCTEXT("LeftBehind", "MSave", "저장하기"), FText::GetEmpty(), [W]() { if (W.IsValid()) W->MenuSave(); }) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
 					[
 						MakeButton(NSLOCTEXT("LeftBehind", "MRestart", "처음부터"), NSLOCTEXT("LeftBehind", "MRestartH", "저장이 지워짐"), [this, W]()

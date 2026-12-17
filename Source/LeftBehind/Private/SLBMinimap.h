@@ -309,7 +309,7 @@ public:
             {
                 Caption({14,47},368,TEXT("  점멸  미방문    흰색  방문    노란 화살표  입구"),FLinearColor::White,10);
                 Caption({14,82},FMath::Min(480.,double(Size.X)-14.),
-                    FString(TEXT("  J  가까운 상가    H  거점 귀환    ")) + RouteHint,Mint,10);
+                    FString(TEXT("  J  가까운 상가    H  거점 안내    ")) + RouteHint,Mint,10);
                 // Distances use the same cm-to-Slate transform as map geometry.
                 const double PixelsPerMeter = Factor*100.;
                 int32 ScaleMeters = 1;
