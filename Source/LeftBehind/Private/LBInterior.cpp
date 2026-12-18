@@ -1,6 +1,7 @@
 ﻿#include "LBInterior.h"
 #include "LBWorldStateSubsystem.h"
 #include "LBArtPilot.h"
+#include "LBWayMatch.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "LBInteractionSubsystem.h"
@@ -60,6 +61,31 @@ void ALBInterior::Install(UWorld* World)
 {
     if (!World || !World->GetMapName().EndsWith(TEXT("LB_Bongdam_Blockout"))) return;
     if (TActorIterator<ALBInterior> Existing(World); Existing) return;
+    TMap<int32, LBWay::Match<AStaticMeshActor>> Candidates;
+    for (const FEntrance& E : Entrances) Candidates.FindOrAdd(E.Way);
+    for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+    {
+        if (!It->ActorHasTag(TEXT("LB_OSM_GENERATED"))) continue;
+        int32 IdCount = 0;
+        for (const FName& Tag : It->Tags)
+            if (Tag.ToString().StartsWith(TEXT("LB_WAY_"))) ++IdCount;
+        const FVector2D Position(It->GetActorLocation());
+        const bool bLegacyBox = It->GetActorLocation().Z >= Height/2 &&
+            It->GetActorRotation().IsNearlyZero();
+        for (const FEntrance& E : Entrances)
+        {
+            const bool bMatch = IdCount && It->ActorHasTag(
+                FName(*FString::Printf(TEXT("LB_WAY_%d"), E.Way)));
+            Candidates.FindChecked(E.Way).Add(*It, IdCount, bMatch,
+                bLegacyBox && Position.Equals(FVector2D(E.X,E.Y),1.));
+        }
+    }
+    for (const FEntrance& E : Entrances)
+    {
+        const auto& Match = Candidates.FindChecked(E.Way);
+        if (!Match.Resolve() && (Match.tags || Match.locations))
+            UE_LOG(LogTemp, Warning, TEXT("[LB Interior] Ambiguous WayId %d; keeping block"), E.Way);
+    }
     for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
     {
         if (!It->ActorHasTag(TEXT("LB_OSM_GENERATED")) || It->GetActorLocation().Z < Height/2 ||
@@ -68,7 +94,7 @@ void ALBInterior::Install(UWorld* World)
         const FVector2D Half = FVector2D(It->GetActorScale3D().GetAbs())*50.;
         for (const FEntrance& E : Entrances)
         {
-            if (!Center.Equals(FVector2D(E.X,E.Y),1.)) continue;
+            if (Candidates.FindChecked(E.Way).Resolve() != *It) continue;
             const FRotator Facing(0,E.InwardYaw,0);
             const double HalfDepth = E.InwardYaw == -90 ? Half.Y : Half.X;
             const double HalfWidth = E.InwardYaw == -90 ? Half.X : Half.Y;
