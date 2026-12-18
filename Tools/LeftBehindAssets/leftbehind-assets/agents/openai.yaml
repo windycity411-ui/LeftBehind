@@ -1,0 +1,4 @@
+interface:
+  display_name: "LeftBehind Assets"
+  short_description: "기존 3D 모델과 애니메이션 검색, 미리보기 비교 및 텍스처 포함 복사"
+  default_prompt: "Use $leftbehind-assets to find and stage existing assets for this scene."
