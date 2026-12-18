@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "SkillTypes.h"
+#include "LBSceneState.h"
 #include "LBWorldStateSubsystem.generated.h"
 
 class AGeneratorActor;
@@ -65,7 +66,11 @@ public:
 	FText GetObjectiveText() const;
 
 	// ── 전력 · 모닥불 · 구역 ──
-	void RegisterGenerator(AGeneratorActor* Generator);
+	LBScene::Params SceneAt(FName ZoneId, const FVector& Position) const;
+    UFUNCTION(BlueprintCallable, Category="Power")
+    void SetAreaPower(FName ZoneId, bool bOutage, bool bRestored);
+
+    void RegisterGenerator(AGeneratorActor* Generator);
 	void RegisterCampfire(ACampfireActor* Campfire);
 
 	UFUNCTION(BlueprintPure, Category = "Power")
