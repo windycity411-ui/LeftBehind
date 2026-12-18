@@ -48,6 +48,10 @@ public:
 	UPROPERTY()
 	TArray<FInventoryEntry> Inventory;
 
+    // P3: legacy saves have no selected entrance and an empty locker.
+    UPROPERTY() int32 HomeWay = 0;
+    UPROPERTY() TArray<FInventoryEntry> HomeLocker;
+
 	/** 이미 줍거나 읽어서 사라진 물건 (레벨 액터 이름) */
 	UPROPERTY()
     TArray<FName> ConsumedActors;

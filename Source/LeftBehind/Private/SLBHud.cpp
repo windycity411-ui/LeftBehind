@@ -48,6 +48,21 @@ void SLBHud::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(36.f, 0.f, 0.f, 36.f)
 		[ MakeMessages() ]
 
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 28.f, 0.f, 0.f)
+        [
+            SNew(SBorder).BorderImage(&Brushes().Panel).Padding(FMargin(14.f, 9.f))
+            .Visibility_Lambda([this]() {
+                return Owner.IsValid() && !Owner->HomePanel().IsEmpty()
+                    ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+            })
+            [
+                SNew(STextBlock).Font(Font(12)).ColorAndOpacity(Paper)
+                .Text_Lambda([this]() {
+                    return Owner.IsValid() ? FText::FromString(Owner->HomePanel()) : FText::GetEmpty();
+                })
+            ]
+        ]
+
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 150.f)
 		[ MakePrompt() ]
 

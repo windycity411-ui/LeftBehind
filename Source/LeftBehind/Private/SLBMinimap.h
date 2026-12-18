@@ -71,9 +71,9 @@ public:
             {
                 Source->SetDestination(Door);
                 Pan.Reset();
-                RouteHint = Home ? TEXT("202동 입구 지정") : TEXT("물자가 남은 상가 입구 지정");
+                RouteHint = Home ? TEXT("내 거점 입구 지정") : TEXT("물자가 남은 상가 입구 지정");
             }
-            else RouteHint = Home ? TEXT("202동 입구 없음") : TEXT("수색할 상가 없음");
+            else RouteHint = Home ? TEXT("거점 입구 없음") : TEXT("수색할 상가 없음");
         }
         if (Key == EKeys::Delete) { Source->SetDestination({}); RouteHint.Reset(); }
         return FReply::Handled();
@@ -235,7 +235,20 @@ public:
         for (const auto& WeakRoom : Interiors)
         {
             const ALBInterior* Room = WeakRoom.Get();
-            if (!Room || !Room->IsFound()) continue;
+            if (!Room) continue;
+            if (Room->bHome)
+            {
+                const FVector2D WorldDoor(Room->GetActorLocation());
+                const FVector2D Point = Project(WorldDoor);
+                const FVector2D Pin(FMath::Clamp(Point.X,12.,FMath::Max(12.,Size.X-12.)),
+                    FMath::Clamp(Point.Y,20.,FMath::Max(20.,Size.Y-12.)));
+                const FVector2D R(7,0), Up(0,7);
+                Line({Pin-R,Pin-R-Up,Pin-Up*2,Pin+R-Up,Pin+R,Pin-R},Mint,2.5f,Layer+7);
+                const int32 Distance = FMath::RoundToInt((WorldDoor-PlayerXY()).Size()/100.);
+                Caption({FMath::Clamp(Pin.X-54.,0.,FMath::Max(0.,Size.X-112.)),
+                    Pin.Y>65 ? Pin.Y-47 : Pin.Y+6},112,FString::Printf(TEXT(" 집 %d m"),Distance),Mint,8);
+            }
+            if (!Room->IsFound()) continue;
             const bool Visited = Room->IsVisited();
             const FVector2D C = Project(Room->FootprintCenter);
             const FVector2D Half = Room->FootprintHalf*Factor;
@@ -278,21 +291,25 @@ public:
             {
                 const FVector2D Goal = Target.GetValue();
                 const FVector2D Pixel = Project(Goal);
+                bool HomeTarget = false;
+                for (const auto& Room : Interiors)
+                    if (Room.IsValid() && Room->bHome && Goal.Equals(FVector2D(Room->GetActorLocation()), 1.))
+                        HomeTarget = true;
                 const double Margin = bFull ? 53. : 17.;
                 const FVector2D Pin(FMath::Clamp(Pixel.X,12.,FMath::Max(12.,Size.X-12.)),
                     FMath::Clamp(Pixel.Y,Margin,FMath::Max(Margin,Size.Y-Margin)));
                 const FLinearColor Coral(1.f,0.18f,0.21f);
                 const FVector2D X(7,0),Y(0,8);
-                Line({Pin,Pin-X-Y,Pin-Y*2,Pin+X-Y,Pin},Coral,3.f,Layer+7);
+                if (!HomeTarget) Line({Pin,Pin-X-Y,Pin-Y*2,Pin+X-Y,Pin},Coral,3.f,Layer+7);
                 const int32 Meters = FMath::RoundToInt((Goal-PlayerXY()).Size()/100.);
-                Caption({FMath::Clamp(Pin.X-65.,0.,FMath::Max(0.,Size.X-138.)),Pin.Y>Margin+44 ? Pin.Y-52 : Pin.Y+5},
+                if (!HomeTarget) Caption({FMath::Clamp(Pin.X-65.,0.,FMath::Max(0.,Size.X-138.)),Pin.Y>Margin+44 ? Pin.Y-52 : Pin.Y+5},
                     138,TEXT(" 목적지 ")+FString::FromInt(Meters)+TEXT(" m"),FLinearColor(1,0.6f,0.6f),8);
             }
             if (bFull)
             {
                 Caption({14,47},368,TEXT("  점멸  미방문    흰색  방문    노란 화살표  입구"),FLinearColor::White,10);
                 Caption({14,82},FMath::Min(480.,double(Size.X)-14.),
-                    FString(TEXT("  J  가까운 상가    H  202동 귀환    ")) + RouteHint,Mint,10);
+                    FString(TEXT("  J  가까운 상가    H  거점 안내    ")) + RouteHint,Mint,10);
                 // Distances use the same cm-to-Slate transform as map geometry.
                 const double PixelsPerMeter = Factor*100.;
                 int32 ScaleMeters = 1;

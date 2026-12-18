@@ -1,6 +1,7 @@
 ﻿// LeftBehind - 모닥불 + 요리
 
 #include "CampfireActor.h"
+#include "LBInterior.h"
 #include "SkillComponent.h"
 #include "InventoryComponent.h"
 #include "SurvivalComponent.h"
@@ -33,6 +34,12 @@ ACampfireActor::ACampfireActor()
 void ACampfireActor::BeginPlay()
 {
 	Super::BeginPlay();
+    // P3 cooktops use the recipe system without becoming heat sources.
+    if (Cast<ALBInterior>(GetOwner()))
+    {
+        if (auto* Light = FindComponentByClass<UPointLightComponent>()) Light->SetVisibility(false);
+        return;
+    }
 	if (ULBWorldStateSubsystem* WS = ULBWorldStateSubsystem::Get(this))
 	{
 		WS->RegisterCampfire(this);
@@ -41,7 +48,8 @@ void ACampfireActor::BeginPlay()
 
 FText ACampfireActor::GetInteractionText_Implementation() const
 {
-	return NSLOCTEXT("LeftBehind", "Cook", "모닥불에서 요리하기");
+	if (Cast<ALBInterior>(GetOwner())) return FText::FromString(TEXT("거점 조리대 · 가방 재료로 요리"));
+    return NSLOCTEXT("LeftBehind", "Cook", "모닥불에서 요리하기");
 }
 
 void ACampfireActor::Interact_Implementation(AActor* InstigatorActor)
@@ -89,6 +97,22 @@ void ACampfireActor::Interact_Implementation(AActor* InstigatorActor)
 	}
 
 	const FRecipeRow& Recipe = Chosen->Value;
+    if (Cast<ALBInterior>(GetOwner()))
+    {
+        // Reserve enough empty slots even if consuming ingredients frees none.
+        auto Required = [](FName Id, int32 Amount)
+        {
+            if (Id.IsNone() || Amount <= 0) return 0;
+            const int32 Stack = FMath::Max(1, ULBDataLibrary::GetItemMaxStack(Id));
+            return 1 + (Amount - 1) / Stack;
+        };
+        if (Inv->MaxSlots - Inv->GetEntries().Num() < FMath::Max(
+            Required(Recipe.OutputItemId, Recipe.OutputCount), Required(Recipe.FailItemId, Recipe.FailCount)))
+        {
+            ULBInteractionSubsystem::PushMessage(this, TEXT("조리 결과를 담을 빈칸을 확보하세요. 파란 창고에 물품을 맡길 수 있습니다."));
+            return;
+        }
+    }
 	if (Skills->GetStage(Recipe.SkillId) == ESkillStage::Unknown)
 	{
 		ULBInteractionSubsystem::PushMessage(this, TEXT("재료는 있는데, 어떻게 익혀야 하는지 모르겠다. 누가 적어 둔 게 있을 텐데..."));

@@ -15,7 +15,7 @@ ABedActor::ABedActor()
 FText ABedActor::GetInteractionText_Implementation() const
 {
     if (ActorHasTag(TEXT("LB_HomeCot")))
-        return FText::FromString(TEXT("202동 · 밤에 아침 7시까지 자기"));
+        return FText::FromString(TEXT("거점 · 밤에 아침 7시까지 자기"));
     return NSLOCTEXT("LeftBehind", "Sleep", "눈 붙이기");
 }
 

@@ -46,8 +46,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Interaction|Debug")
 	bool bDrawDebug = false;
 
+    // Refresh immediately after teleporting, before the next interaction tick.
+    void UpdateFocus();
+
 private:
-	void UpdateFocus();
 	bool GetViewPoint(FVector& OutLocation, FRotator& OutRotation) const;
 
 	TWeakObjectPtr<AActor> FocusedActor;
