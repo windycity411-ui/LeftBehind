@@ -1,0 +1,20 @@
+---,DisplayName,Description,Category,MaxStack,FoodValue,WarmthValue
+HexWrenchSet,육각렌치 세트,"크기별로 꽂혀 있는 렌치 세트. 두 개가 빠져 있다.",Tool,1,0,0
+Screwdriver,드라이버,"손잡이 테이프가 닳아 반질반질하다.",Tool,1,0,0
+BikeChain,자전거 체인,"녹은 조금 슬었지만 쓸 만하다.",Part,3,0,0
+MachineOil,기계 기름,"반쯤 남은 기름통. 손에 묻으면 잘 안 지워진다.",Material,5,0,0
+Gasoline,휘발유 한 통,"주유소 뒤편에서 찾은 빨간 통. 찰랑거린다.",Part,3,0,0
+Rice,쌀,"편의점 창고에서 찾은 쌀 한 봉지. 날로 먹을 수는 없다.",Material,10,0,0
+Vegetables,시든 채소,"누군가의 텃밭에서 뽑은 상추와 대파.",Food,10,8,0
+InstantNoodles,라면,"유통기한이 지났지만 괜찮겠지. 부숴 먹을 수도 있다.",Food,10,10,0
+CookedRice,밥,"내 손으로 지은 첫 밥. 조금 질다.",Food,10,40,5
+BurntRice,탄 밥,"바닥이 새까맣다. 그래도 먹을 수는 있다.",Food,10,15,0
+NoodleSoup,라면국,"뜨거운 국물이 속을 데운다.",Food,10,35,20
+VeggieSoup,채소국,"싱겁지만 따뜻하다.",Food,10,30,25
+VegetableSeeds,채소 씨앗,"봉투에 '상추·쑥갓'이라고 적혀 있다.",Material,50,0,0
+Bandage,붕대,"포장이 뜯기지 않은 새 붕대.",Medicine,10,0,0
+WoodPlank,나무판자,건설용 판자,Material,20,0,0
+ScrapWood,폐목재,가공 가능한 폐목재,Material,20,0,0
+FarmWater,농업용수,거점 조리대에서 받는 텃밭용 물,Material,6,0,0
+RiceSeeds,볍씨,밭벼용 씨앗,Material,50,0,0
+VeggieStew,채소찜,쌀 없이도 만들 수 있는 따뜻한 한 끼,Food,10,32,10
