@@ -21,7 +21,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item", meta = (ClampMin = 1))
 	int32 Count = 1;
 
-	virtual void Interact_Implementation(AActor* InstigatorActor) override;
+    // Nonzero only for runtime interior supplies. Independent of remaining Count.
+    int32 InitialIndoorCount = 0;
+
+    virtual void Interact_Implementation(AActor* InstigatorActor) override;
 	virtual FText GetInteractionText_Implementation() const override;
 
 	UFUNCTION()

@@ -126,5 +126,16 @@ void UInteractionComponent::TryInteract()
 	}
 
 	// TODO(멀티): 여기서 서버 RPC(Server_Interact)로 전환
-	IInteractable::Execute_Interact(Target, Owner);
+    IInteractable::Execute_Interact(Target, Owner);
+    // A partial pickup changes its quantity without changing the focused actor.
+    if (IsValid(Target) && FocusedActor.Get() == Target)
+    {
+        if (IInteractable::Execute_CanInteract(Target, Owner))
+            OnFocusChanged.Broadcast(Target, IInteractable::Execute_GetInteractionText(Target));
+        else
+        {
+            FocusedActor.Reset();
+            OnFocusChanged.Broadcast(nullptr, FText::GetEmpty());
+        }
+    }
 }

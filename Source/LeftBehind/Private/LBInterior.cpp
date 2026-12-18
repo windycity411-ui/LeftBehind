@@ -2,6 +2,7 @@
 #include "LBWorldStateSubsystem.h"
 #include "LBInteractionSubsystem.h"
 #include "ItemPickupActor.h"
+#include "BedActor.h"
 #include "ZoneVolume.h"
 #include "Components/BoxComponent.h"
 #include "Materials/Material.h"
@@ -184,7 +185,11 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     auto* Item = GetWorld()->SpawnActor<AItemPickupActor>(ItemPoint,GetActorRotation(),Params);
     if (!Item) return false;
     Item->ItemId = Supply;
-    Item->Count = 1;
+    bHome = Way == 1230233406;
+    bShop = !bResidential;
+    Pickup = Item;
+    Item->Count = (Supply == TEXT("InstantNoodles") || Supply == TEXT("Vegetables")) ? 2 : 1;
+    Item->InitialIndoorCount = Item->Count;
     if (auto* Visual = Item->FindComponentByClass<UStaticMeshComponent>())
     {
         Visual->SetStaticMesh(Cube);
@@ -205,6 +210,37 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     Target->SetCanEverAffectNavigation(false);
     Target->RegisterComponent();
     Target->SetWorldLocation(GetActorTransform().TransformPosition({700,145,108}));
+
+    if (bHome)
+    {
+        // Use the existing side bench as a cot. Keep the central aisle clear.
+        const FVector At = GetActorTransform().TransformPosition({535,-489,76});
+        FActorSpawnParameters BedParams;
+        BedParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto* Cot = GetWorld()->SpawnActor<ABedActor>(At,GetActorRotation(),BedParams);
+        if (!Cot)
+        {
+            Item->Destroy();
+            return false;
+        }
+        Cot->Tags.AddUnique(TEXT("LB_HomeCot"));
+        auto* Pad = Cot->FindComponentByClass<UStaticMeshComponent>();
+        Pad->SetStaticMesh(Cube);
+        Pad->SetWorldScale3D(FVector(2.15,0.88,0.12));
+        Pad->SetMaterial(0,Tint(FLinearColor(0.12f,0.62f,0.48f)));
+        Pad->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        auto* Aim = NewObject<UBoxComponent>(Cot,TEXT("CotTarget"));
+        Aim->SetupAttachment(Cot->GetRootComponent());
+        Aim->SetAbsolute(false,false,true);
+        Aim->SetBoxExtent(FVector(112,61,65));
+        Aim->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Aim->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Aim->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Aim->SetGenerateOverlapEvents(false);
+        Aim->SetCanEverAffectNavigation(false);
+        Aim->RegisterComponent();
+        Aim->SetWorldLocation(At+FVector(0,0,42));
+    }
 
     // Replace only this building's placeholder trigger with a room-sized shelter.
     const FName ZoneId(*FString::Printf(TEXT("OSM_Building_%d"),Way));
@@ -227,6 +263,11 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     return true;
 }
 
+bool ALBInterior::HasSupplies() const
+{
+    return Pickup.IsValid() && !Pickup->bConsumed && Pickup->Count > 0;
+}
+
 bool ALBInterior::IsFound() const
 {
     const auto* WS = ULBWorldStateSubsystem::Get(this);
@@ -245,19 +286,31 @@ void ALBInterior::Tick(float DeltaSeconds)
     auto* WS = ULBWorldStateSubsystem::Get(this);
     auto* PC = GetWorld()->GetFirstPlayerController();
     APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-    if (!WS || !Pawn || WS->HasFlag(VisitedKey)) return;
+    if (!WS || !Pawn) return;
     const FVector P = GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation());
-    if (P.Z < -30 || P.Z > Height || P.SizeSquared2D()>DiscoverRadius*DiscoverRadius) return;
+    if (P.Z < -30 || P.Z > Height || P.SizeSquared2D()>DiscoverRadius*DiscoverRadius)
+    {
+        bWasInside = false;
+        return;
+    }
     const bool Inside = P.X>70 && P.X<Depth && FMath::Abs(P.Y)<Width/2;
     if (!WS->HasFlag(FoundKey))
     {
         WS->AddFlag(FoundKey);
         if (!Inside) ULBInteractionSubsystem::PushMessage(this,Title+TEXT(" 발견 · 노란 입구로 들어갈 수 있습니다"));
     }
-    if (Inside)
+    const bool Entered = Inside && !bWasInside;
+    bWasInside = Inside;
+    if (Entered)
     {
         WS->AddFlag(VisitedKey);
-        ULBInteractionSubsystem::PushMessage(this,Title+TEXT(" 1층에 들어왔습니다"));
+        const FString Status = HasSupplies() ? TEXT(" · 노란 상자 E 수색") : TEXT(" · 이미 수색한 곳입니다");
+        ULBInteractionSubsystem::PushMessage(this,Title+Status);
+        if (bHome)
+        {
+            ULBInteractionSubsystem::PushMessage(this,TEXT("202동 · F 식사 · 19시 이후 녹색 매트 E 취침"));
+            ULBInteractionSubsystem::NotifyProgressChanged(this);
+        }
     }
 }
 

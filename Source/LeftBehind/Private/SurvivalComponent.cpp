@@ -1,6 +1,8 @@
 ﻿// LeftBehind - 생존 수치
 
 #include "SurvivalComponent.h"
+#include "LBFirstDay.h"
+#include "Engine/World.h"
 #include "InventoryComponent.h"
 #include "LBDataLibrary.h"
 #include "LBWorldStateSubsystem.h"
@@ -24,9 +26,15 @@ void USurvivalComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		return;
 	}
 
-	const float GameHours = DeltaTime * WS->GameMinutesPerSecond / 60.f;
-	Hunger = FMath::Clamp(Hunger - HungerPerHour * GameHours, 0.f, 100.f);
-	Energy = FMath::Clamp(Energy - EnergyPerHour * GameHours, 0.f, 100.f);
+    const float GameHours = DeltaTime * WS->GameMinutesPerSecond / 60.f;
+    const bool Bongdam = GetWorld()->GetMapName().EndsWith(TEXT("LB_Bongdam_Blockout"));
+    const bool Moving = GetOwner()->GetVelocity().SizeSquared2D() > 100.0;
+    const float Effort = Bongdam ? LBFirstDay::Effort(Moving) : 1.f;
+    const float Previous = Hunger;
+    Hunger = FMath::Clamp(Hunger - HungerPerHour * GameHours * Effort, 0.f, 100.f);
+    Energy = FMath::Clamp(Energy - EnergyPerHour * GameHours * Effort, 0.f, 100.f);
+    if (Bongdam && Previous >= 35.f && Hunger < 35.f)
+        ULBInteractionSubsystem::PushMessage(this,TEXT("포만감 35 미만 · F 식사 · M → H 202동 안내"));
 
 	// 체온: 환경에 따라 오르내림
 	const FVector Loc = GetOwner()->GetActorLocation();
@@ -105,11 +113,17 @@ bool USurvivalComponent::EatBestFood()
 		return false;
 	}
 
-	Inv->RemoveItem(BestId, 1);
+    if (Hunger >= 100.f && (Warmth >= 100.f || Best.WarmthValue <= 0))
+    {
+        ULBInteractionSubsystem::PushMessage(this,TEXT("이미 배가 부릅니다. 음식은 남겨 두었습니다."));
+        return false;
+    }
+    if (!Inv->RemoveItem(BestId, 1)) return false;
+    const float BeforeMeal = Hunger;
 	Hunger = FMath::Clamp(Hunger + Best.FoodValue, 0.f, 100.f);
 	Warmth = FMath::Clamp(Warmth + Best.WarmthValue, 0.f, 100.f);
-	ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("%s을(를) 먹었다. (배고픔 +%d)"),
-		*Best.DisplayName.ToString(), Best.FoodValue));
+	ULBInteractionSubsystem::PushMessage(this, FString::Printf(TEXT("%s 식사 · 포만감 %.0f → %.0f · 남은 수량 %d"),
+        *Best.DisplayName.ToString(), BeforeMeal, Hunger, Inv->GetCount(BestId)));
 
 	if (ULBWorldStateSubsystem* WS = ULBWorldStateSubsystem::Get(this))
 	{

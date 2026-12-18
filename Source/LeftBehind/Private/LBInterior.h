@@ -16,12 +16,17 @@ public:
     FVector2D FootprintCenter;
     FVector2D FootprintHalf;
     FString Title;
+    bool bHome = false;
+    bool bShop = false;
+    bool HasSupplies() const;
+    TWeakObjectPtr<class AItemPickupActor> Pickup;
     FName FoundKey;
     FName VisitedKey;
     bool IsFound() const;
     bool IsVisited() const;
 
 private:
+    bool bWasInside = false;
     UPROPERTY() TObjectPtr<class UMaterial> Surface;
     bool Build(class AStaticMeshActor* Original, double Offset, bool bResidential, FName Supply, int32 Way);
 };
