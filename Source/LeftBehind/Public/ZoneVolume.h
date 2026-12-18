@@ -17,6 +17,9 @@ class LEFTBEHIND_API AZoneVolume : public AActor
 public:
 	AZoneVolume();
 
+    UFUNCTION(BlueprintCallable, Category="Zone")
+    void SetGridState(bool bOutage, bool bRestored);
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Zone")
 	FName ZoneId = TEXT("Garage");
 
