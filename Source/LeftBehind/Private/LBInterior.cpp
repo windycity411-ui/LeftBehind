@@ -226,6 +226,7 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     Lamp->SetIntensity(1150.f);
     Lamp->SetAttenuationRadius(820.f);
     Lamp->SetCastShadows(false);
+    Lamp->ComponentTags.AddUnique(TEXT("LB_GridLight"));
     Lamp->RegisterComponent();
 
     auto* EntryLight = NewObject<UPointLightComponent>(this);
@@ -235,6 +236,7 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     EntryLight->SetIntensity(650.f);
     EntryLight->SetAttenuationRadius(490.f);
     EntryLight->SetCastShadows(false);
+    EntryLight->ComponentTags.AddUnique(TEXT("LB_GridLight"));
     EntryLight->RegisterComponent();
 
     FActorSpawnParameters Params;
@@ -394,6 +396,23 @@ bool ALBInterior::IsVisited() const
 void ALBInterior::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (WayId && FParse::Param(FCommandLine::Get(), TEXT("LBScenePilot")))
+    {
+        if (const auto* State = ULBWorldStateSubsystem::Get(this))
+        {
+            const FName Area(*FString::Printf(TEXT("OSM_Building_%d"), WayId));
+            const auto Settings = State->SceneAt(Area, GetActorLocation());
+            TInlineComponentArray<UPointLightComponent*> Lights;
+            GetComponents(Lights);
+            for (auto* Light : Lights)
+            {
+                if (!Light->ComponentHasTag(TEXT("LB_GridLight"))) continue;
+                Light->SetVisibility(Settings.powered);
+                Light->SetUseTemperature(true);
+                Light->SetTemperature(Settings.kelvin);
+            }
+        }
+    }
     auto* WS = ULBWorldStateSubsystem::Get(this);
     auto* PC = GetWorld()->GetFirstPlayerController();
     APawn* Pawn = PC ? PC->GetPawn() : nullptr;
