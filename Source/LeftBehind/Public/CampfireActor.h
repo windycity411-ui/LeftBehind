@@ -20,4 +20,10 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Interact_Implementation(AActor* InstigatorActor) override;
 	virtual FText GetInteractionText_Implementation() const override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+private:
+    void CloseKitchen();
+    void ApplyChoice(AActor* User, FName Id);
+    TSharedPtr<class SWidget> KitchenMenu;
+    TWeakObjectPtr<class APlayerController> KitchenController;
 };

@@ -15,3 +15,6 @@ VegetableSeeds,채소 씨앗,"봉투에 '상추·쑥갓'이라고 적혀 있다.
 Bandage,붕대,"포장이 뜯기지 않은 새 붕대.",Medicine,10,0,0
 WoodPlank,나무판자,건설용 판자,Material,20,0,0
 ScrapWood,폐목재,가공 가능한 폐목재,Material,20,0,0
+FarmWater,농업용수,거점 조리대에서 받는 텃밭용 물,Material,6,0,0
+RiceSeeds,볍씨,밭벼용 씨앗,Material,50,0,0
+VeggieStew,채소찜,쌀 없이도 만들 수 있는 따뜻한 한 끼,Food,10,32,10

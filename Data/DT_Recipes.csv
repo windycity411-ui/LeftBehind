@@ -5,3 +5,5 @@ VeggieSoup,채소국,Cooking,3,"((ItemId=""Vegetables"",Count=1),(ItemId=""Rice"
 CraftPlank,나무판자,Welding,1,"((ItemId=""ScrapWood"",Count=2))",WoodPlank,2,,0
 CraftPlankBatch,나무판자 묶음,Welding,2,"((ItemId=""ScrapWood"",Count=4))",WoodPlank,5,,0
 CraftSeeds,채소 씨앗 선별,Farming,2,"((ItemId=""Vegetables"",Count=2))",VegetableSeeds,3,,0
+CraftRiceSeeds,볍씨 선별,Farming,2,"((ItemId=""Rice"",Count=1))",RiceSeeds,3,,0
+VeggieStew,채소찜,Cooking,1,"((ItemId=""Vegetables"",Count=3))",VeggieStew,1,,0
