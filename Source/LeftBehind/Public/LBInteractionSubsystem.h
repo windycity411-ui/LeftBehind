@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "LBSaveGuard.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "SkillTypes.h"
 #include "LBRunLayout.h"
@@ -76,6 +77,8 @@ public:
 	void MenuSave();
 	void MenuRestart();
 	void MenuQuit();
+    bool QuitSaveFailed() const { return ExitGuard.failed; }
+    void MenuDiscardAndQuit();
 
 	/** 메시지 유지 시간 (초) */
 	float MessageLifetime = 7.f;
@@ -119,6 +122,9 @@ private:
     void ApplyHome(int32 Way);
     void RequestReturn();
     bool TrySaveProgress();
+    void FinishQuit();
+    LBSaveGuard::Exit ExitGuard;
+    bool bQuitPending = false;
     bool bSlotReadFailed = false;
     FLBRunLayout RunLayout;
     bool bRestartPending = false;
