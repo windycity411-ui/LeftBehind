@@ -75,6 +75,9 @@ def build(source, regenerate=False, landmark_way_id=None):
                                   length+width/2,width,4,math.degrees(math.atan2(dy,dx))))
     if not any(p[0]=="Building_"+str(landmark_id) for p in plans):
         raise ValueError("Landmark footprint is unusable")
+    ids = [p[0] for p in plans if p[0].startswith("Building_")]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Duplicate building WayId before level generation")
     if not plans:
         raise ValueError("No usable OSM geometry")
     if len(plans)>20000:
@@ -99,7 +102,10 @@ def build(source, regenerate=False, landmark_way_id=None):
             raise RuntimeError('Spawn failed: '+label)
         created.append(a)
         a.set_actor_label('OSM_'+label)
-        a.set_editor_property('tags',[unreal.Name(TAG)])
+        actor_tags = [unreal.Name(TAG)]
+        if label.startswith("Building_"):
+            actor_tags.append(unreal.Name("LB_WAY_" + label[9:]))
+        a.set_editor_property('tags', actor_tags)
         return a
     def block(label,x,y,z,w,d,h,yaw):
         a=sub.spawn_actor_from_object(cube,unreal.Vector(x,y,z),unreal.Rotator(0,0,yaw))
