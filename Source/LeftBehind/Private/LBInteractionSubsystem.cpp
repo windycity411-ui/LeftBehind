@@ -1,6 +1,8 @@
 ﻿// LeftBehind - 플레이어 자동 설정 + HUD 서브시스템
 
 #include "LBInteractionSubsystem.h"
+#include "LBSaveGuard.h"
+#include "Misc/Guid.h"
 #include "InteractionComponent.h"
 #include "SkillComponent.h"
 #include "InventoryComponent.h"
@@ -66,14 +68,36 @@ namespace
     bool DeleteMapProgress(UWorld* World, const FString& LegacySlot)
     {
         if (!World) return false;
-        const FString Slot = MapSlot(World);
-        // Explicit reset must not resurrect a matching legacy save.
-        const ULBSaveGame* Legacy = Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromSlot(LegacySlot, 0));
-        if (MatchesMap(Legacy, World))
+        const FString Names[] = {MapSlot(World), LegacySlot};
+        TArray<uint8> Bytes[2];
+        auto InspectSlot = [&](int32 Index)
         {
-            if (!UGameplayStatics::DeleteGameInSlot(LegacySlot, 0)) return false;
-        }
-        return !UGameplayStatics::DoesSaveGameExist(Slot, 0) || UGameplayStatics::DeleteGameInSlot(Slot, 0);
+            if (!UGameplayStatics::DoesSaveGameExist(Names[Index], 0))
+                return LBSaveGuard::Slot::Skip;
+            if (!UGameplayStatics::LoadDataFromSlot(Bytes[Index], Names[Index], 0))
+                return LBSaveGuard::Slot::Protected;
+            const auto* Data = Cast<ULBSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes[Index]));
+            return LBSaveGuard::Inspect(true, Data != nullptr, MatchesMap(Data, World),
+                Index == 1, Data ? Data->Version : 0, ULBSaveGame::CurrentVersion);
+        };
+        const auto MapState = InspectSlot(0);
+        const auto LegacyState = InspectSlot(1);
+        const FString Suffix = TEXT("_BeforeReset_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+        return LBSaveGuard::Reset(false, MapState, LegacyState,
+            [&](int32 Index)
+            {
+                const FString Backup = Names[Index] + Suffix;
+                TArray<uint8> Check;
+                return !UGameplayStatics::DoesSaveGameExist(Backup, 0) &&
+                    UGameplayStatics::SaveDataToSlot(Bytes[Index], Backup, 0) &&
+                    UGameplayStatics::LoadDataFromSlot(Check, Backup, 0) && Check == Bytes[Index];
+            },
+            [&](int32 Index)
+            {
+                TArray<uint8> Current;
+                return UGameplayStatics::LoadDataFromSlot(Current, Names[Index], 0) &&
+                    Current == Bytes[Index] && UGameplayStatics::DeleteGameInSlot(Names[Index], 0);
+            });
     }
 }
 
@@ -446,7 +470,7 @@ void ULBInteractionSubsystem::SaveProgress()
 bool ULBInteractionSubsystem::TrySaveProgress()
 {
     UWorld* World = GetWorld();
-    if (bRestartPending || !bLoadedOnce) return false;
+    if (bQuitPending || bRestartPending || !bLoadedOnce) return false;
     if (!World || !PlayerInventory.IsValid() || !PlayerSkills.IsValid() || bSlotReadFailed)
     {
         AddMessage(TEXT("저장 불가 · 플레이어 또는 기존 저장 파일을 확인하세요."));
@@ -574,10 +598,10 @@ bool ULBInteractionSubsystem::LoadProgress()
     if (bSlotReadFailed)
         AddMessage(TEXT("기존 맵 저장 파일을 읽지 못해 덮어쓰기를 차단했습니다."));
     if (!MatchesMap(Save, World)) return false;
-    if (Save->Version > ULBSaveGame::CurrentVersion)
+    if (Save->Version < 1 || Save->Version > ULBSaveGame::CurrentVersion)
     {
         bSlotReadFailed = true;
-        AddMessage(TEXT("더 새로운 버전의 저장 파일입니다. 덮어쓰기를 차단했습니다."));
+        AddMessage(TEXT("지원하지 않는 저장 버전입니다. 덮어쓰기를 차단했습니다."));
         return false;
     }
     // Restore item identities and initial quantities BEFORE applying stock/consumption.
@@ -901,7 +925,8 @@ void ULBInteractionSubsystem::CloseMenu()
 	{
 		Viewport->RemoveViewportWidgetContent(MenuWidget.ToSharedRef());
 	}
-	MenuWidget.Reset();
+	ExitGuard.failed = false;
+    MenuWidget.Reset();
 
 	if (APlayerController* PC = MenuController.Get())
 	{
@@ -924,9 +949,9 @@ void ULBInteractionSubsystem::MenuRestart()
 	UWorld* World = GetWorld();
 	CloseMenu();
 	if (bRestartPending || !World) return;
-    if (!DeleteMapProgress(World, SaveSlotName))
+    if (!bLoadedOnce || bSlotReadFailed || !DeleteMapProgress(World, SaveSlotName))
     {
-        AddMessage(TEXT("기존 회차 초기화 실패 · 새 게임을 중단했습니다."));
+        AddMessage(TEXT("새 게임 중단 · 보호된 저장 파일 또는 백업·삭제 오류입니다."));
         return;
     }
     // A queued autosave on the outgoing world must not resurrect this run.
@@ -938,9 +963,24 @@ void ULBInteractionSubsystem::MenuQuit()
 {
 	UWorld* World = GetWorld();
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
-    if (!TrySaveProgress()) { CloseMenu(); return; }
-	CloseMenu();
-	UKismetSystemLibrary::QuitGame(World, PC, EQuitPreference::Quit, false);
+    if (!PC) return;
+    if (!ExitGuard.Allow(false, TrySaveProgress())) return;
+    FinishQuit();
+}
+
+void ULBInteractionSubsystem::MenuDiscardAndQuit()
+{
+    if (IsMenuOpen() && ExitGuard.Allow(true, false)) FinishQuit();
+}
+
+void ULBInteractionSubsystem::FinishQuit()
+{
+    UWorld* World = GetWorld();
+    APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+    if (!PC) return;
+    bQuitPending = true;
+    CloseMenu();
+    UKismetSystemLibrary::QuitGame(World, PC, EQuitPreference::Quit, false);
 }
 
 // [피티] P3 · A single locker follows the selected entrance. Never copy it between rooms.
