@@ -24,9 +24,8 @@ def floor_at(x, y, ignore):
 def settle(actor, comp):
     loc = actor.get_actor_location()
     fz = floor_at(loc.x, loc.y, [actor])
-    mn, mx = comp.get_local_bounds()
-    sc = comp.get_world_scale().z
-    bottom = loc.z + mn.z * sc
+    origin, extent = unreal.SystemLibrary.get_component_bounds(comp)[:2]
+    bottom = origin.z - extent.z
     actor.set_actor_location(unreal.Vector(loc.x, loc.y, loc.z + (fz - bottom) + 1), False, False)
 
 # ── 1. 상호작용 물건 교체 ──
