@@ -1,0 +1,9 @@
+BuildingId,WayId,AnchorName,Floor,LocalX_cm,LocalY_cm,LocalZ_cm,LocalYaw_deg,Purpose
+202,1230233406,Entry,1F,0,0,0,0,1F main entrance threshold floor center (common origin)
+202,1230233406,Return,1F,110,0,0,0,B instant return landing spot (LBHomeTravel +110cm compatible)
+202,1230233406,Locker,1F,100,260,0,180,E personal storage locker in 1F right base unit
+202,1230233406,Book,1F,435,350,90,-90,Skill book or relic record placement on counter left
+202,1230233406,Supply,1F,435,480,90,-90,Default indoor supply (Rice) placement on counter right
+202,1230233406,Bed,1F,410,680,0,-90,ABedActor sleeping mat against right wall (215x88cm clear)
+202,1230233406,Visitor,1F,250,460,0,180,Companion or visitor NPC standing spot in 1F right unit
+202,1230233406,RoofEntry,RF,95,205,1500,90,Rooftop farm deck entry outside penthouse right door
