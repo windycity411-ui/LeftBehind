@@ -73,7 +73,27 @@ void SLBPauseMenu::Construct(const FArguments& InArgs)
 						.AutoWrapText(true)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
-					[ MakeButton(NSLOCTEXT("LeftBehind", "MQuit", "게임 종료"), NSLOCTEXT("LeftBehind", "MQuitH", "저장 후 종료"), [W]() { if (W.IsValid()) W->MenuQuit(); }) ]
+					[ MakeButton(NSLOCTEXT("LeftBehind", "MQuit", "게임 종료"), NSLOCTEXT("LeftBehind", "MQuitH", "저장 후 종료"), [this,W]() { bConfirmRestart = false; if (W.IsValid()) W->MenuQuit(); }) ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [
+                        SNew(SBox)
+                        .Visibility_Lambda([W]() {
+                            return W.IsValid() && W->QuitSaveFailed() ? EVisibility::Visible : EVisibility::Collapsed;
+                        })
+                        [
+                            SNew(SVerticalBox)
+                            + SVerticalBox::Slot().AutoHeight()
+                            [
+                                SNew(STextBlock).Font(Font(13)).ColorAndOpacity(Amber)
+                                .Text(FText::FromString(TEXT("저장 실패 · 게임 종료를 다시 누르면 저장을 재시도합니다.\nEsc로 복귀하거나 변경 사항을 버리고 종료할 수 있습니다.")))
+                                .AutoWrapText(true)
+                            ]
+                            + SVerticalBox::Slot().AutoHeight()
+                            [ MakeButton(FText::FromString(TEXT("저장하지 않고 종료")), FText::FromString(TEXT("미저장 진행 손실")), [W]() {
+                                if (W.IsValid()) W->MenuDiscardAndQuit();
+                            }) ]
+                        ]
+                    ]
 				]
 			]
 		]
