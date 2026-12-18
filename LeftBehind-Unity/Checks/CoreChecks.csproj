@@ -6,8 +6,10 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="VerifyU0.cs"/>
     <Compile Include="../Assets/Game/Core/**/*.cs"/>
     <Compile Remove="Program.cs" Condition="'$(TargetFramework)'=='netstandard2.1'"/>
     <None Include="../Assets/Game/Core/DT_Items.csv" CopyToOutputDirectory="PreserveNewest" Link="DT_Items.csv"/>
   </ItemGroup>
 </Project>
+

@@ -1,6 +1,6 @@
 # LeftBehind Unity U0
 
-Unity 6000.3.10f1을 잠정 기준으로 둔 별도 프로젝트다. 에디터에서 아직 열지 않았다.
+Unity 6000.7.1f1에서 별도 복사본의 컴파일과 JsonUtility 왕복을 검증했다.
 기존 UE 세이브는 읽거나 쓰지 않는다. SaveV1은 U1 인벤토리 연결용 초안이다.
 U2에서 농사·제작 상태 및 실제 저장 경로와 복구 정책을 추가한다.
 
@@ -21,4 +21,5 @@ U2에서 농사·제작 상태 및 실제 저장 경로와 복구 정책을 추�
     dotnet build Checks/CoreChecks.csproj
     dotnet run --project Checks/CoreChecks.csproj -f net11.0 --no-build
 
-System.Text.Json 필드 왕복만 확인한다. Unity 직렬화, 실제 파일 저장과 게임 플레이 검증은 별도다.
+System.Text.Json 필드 왕복만 확인한다. Unity 검사는 Checks/VerifyU0.cs를 복사본의 Assets/Editor에 넣고 -batchmode -nographics -quit -executeMethod VerifyU0.Run으로 실행한다. 실제 파일 저장과 플레이는 별도 검증한다.
+
