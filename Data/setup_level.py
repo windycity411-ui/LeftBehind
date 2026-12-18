@@ -69,7 +69,9 @@ def place(cls, offset_f, offset_r, label, props=None):
             actor.set_editor_property(k, v)
     # 바닥에 올려놓기
     fz = floor_z(loc)
-    origin, extent = actor.get_actor_bounds(False)
+    origin, extent = actor.get_actor_bounds(True)
+    if extent.z <= 0:
+        origin, extent = actor.get_actor_bounds(False)
     cur = actor.get_actor_location()
     actor.set_actor_location(unreal.Vector(cur.x, cur.y, cur.z + (fz - (origin.z - extent.z)) + 1), False, False)
     actor.set_actor_label(label)
