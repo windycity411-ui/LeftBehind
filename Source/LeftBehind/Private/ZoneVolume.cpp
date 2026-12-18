@@ -35,3 +35,9 @@ void AZoneVolume::OnBoxEnd(UPrimitiveComponent* Comp, AActor* Other, UPrimitiveC
 		WS->LeaveZone(this, Cast<APawn>(Other));
 	}
 }
+
+void AZoneVolume::SetGridState(bool bOutage, bool bRestored)
+{
+    if (auto* WS = ULBWorldStateSubsystem::Get(this))
+        WS->SetAreaPower(ZoneId,bOutage,bRestored);
+}
