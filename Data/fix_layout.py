@@ -27,9 +27,11 @@ for label, (x, y) in LAYOUT.items():
     if not a:
         unreal.log("[LBF] missing " + label)
         continue
-    a.set_actor_location(unreal.Vector(x, y, 1000), False, False)
+    # Ignore the selected object during the trace without moving it first.
     fz = floor_at(x, y, [a])
-    origin, ext = a.get_actor_bounds(True)  # 충돌 있는 부분만 (불빛 제외)
+    origin, ext = a.get_actor_bounds(True)
+    if ext.z <= 0:
+        origin, ext = a.get_actor_bounds(False)  # 충돌 있는 부분만 (불빛 제외)
     cur = a.get_actor_location()
     bottom = origin.z - ext.z
     a.set_actor_location(unreal.Vector(x, y, cur.z + (fz - bottom) + 1), False, False)
