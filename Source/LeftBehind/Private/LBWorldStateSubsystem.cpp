@@ -377,3 +377,22 @@ FText ULBWorldStateSubsystem::GetLetterText() const
 	}
 	return FText::Format(NSLOCTEXT("LeftBehind", "LetterFmt", "{0}\n\n{1}\n\n[E] 닫기"), LetterTitle, LetterBody);
 }
+
+void ULBWorldStateSubsystem::SetAreaPower(FName ZoneId, bool bOutage, bool bRestored)
+{
+    if (ZoneId.IsNone()) return;
+    const FName Off(*FString::Printf(TEXT("Grid.Out.%s"), *ZoneId.ToString()));
+    const FName Fixed(*FString::Printf(TEXT("Grid.Fixed.%s"), *ZoneId.ToString()));
+    Flags.Remove(Off);
+    Flags.Remove(Fixed);
+    if (bRestored) Flags.Add(Fixed);
+    else if (bOutage) Flags.Add(Off);
+}
+
+LBScene::Params ULBWorldStateSubsystem::SceneAt(FName ZoneId, const FVector& Position) const
+{
+    const bool Out = HasFlag(FName(*FString::Printf(TEXT("Grid.Out.%s"), *ZoneId.ToString())));
+    const bool Fixed = HasFlag(FName(*FString::Printf(TEXT("Grid.Fixed.%s"), *ZoneId.ToString())));
+    return LBScene::Evaluate(Day,Hour,Weather==ELBWeather::Cloudy,Weather==ELBWeather::Rain,
+        Weather==ELBWeather::Cold,Out,Out && IsLocationPowered(Position),Fixed);
+}
