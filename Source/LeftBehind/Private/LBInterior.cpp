@@ -1,5 +1,8 @@
 ﻿#include "LBInterior.h"
 #include "LBWorldStateSubsystem.h"
+#include "LBArtPilot.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "LBInteractionSubsystem.h"
 #include "ItemPickupActor.h"
 #include "BedActor.h"
@@ -137,7 +140,36 @@ bool ALBInterior::Build(AStaticMeshActor* Original, double Offset, bool bResiden
     }
     Box({12,0,375},{24,360,130},Trim);
     Box({-5,0,308},{12,390,18},Accent);
-    Box({-54,0,342},{150,670,20},Trim);
+    auto* Canopy = Box({-54,0,342},{150,670,20},Trim);
+    if (Way == LBArtPilot::Apartment && FParse::Param(FCommandLine::Get(), TEXT("LBArt202")))
+    {
+        const TCHAR* Path = TEXT("/Game/ArtPilot/SM_202_Canopy.SM_202_Canopy");
+        bool bApplied = false;
+        if (auto* Mesh = LoadObject<UStaticMesh>(nullptr, Path))
+        {
+            const FBox Bounds = Mesh->GetBoundingBox();
+            const FVector Size = Bounds.GetSize();
+            const FVector Pivot = Bounds.GetCenter();
+            if (Bounds.IsValid && LBArtPilot::Fits(Way, Size.X, Size.Y, Size.Z, Pivot.X, Pivot.Y, Pivot.Z))
+            {
+                auto* Art = NewObject<UStaticMeshComponent>(this);
+                Art->SetupAttachment(RootComponent);
+                Art->SetRelativeLocation(Canopy->GetRelativeLocation());
+                Art->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Art->SetCanEverAffectNavigation(false);
+                if (Art->SetStaticMesh(Mesh))
+                {
+                    Art->RegisterComponent();
+                    bApplied = Art->IsRegistered();
+                }
+                if (bApplied)
+                    Canopy->SetVisibility(false);
+                else
+                    Art->DestroyComponent();
+            }
+        }
+        UE_LOG(LogTemp, Display, TEXT("[LB Art] 202 canopy %s"), bApplied ? TEXT("applied") : TEXT("fallback"));
+    }
     Box({-128,0,342},{6,670,19},Accent);
     Box({Depth-16,0,160},{34,280,320},Oak);
     Box({Depth-36,85,115},{10,12,26},Accent);
