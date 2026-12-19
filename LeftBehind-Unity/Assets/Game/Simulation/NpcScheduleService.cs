@@ -18,10 +18,11 @@ namespace LeftBehind.Simulation
         public float health;
         public bool alive;
         public NpcActivity activity;
+        public int lastMealSlot; // day * 10 + slot (0=breakfast, 1=lunch, 2=dinner), -1 if none
 
         public NpcState(string npcId, string displayName, NpcRole role,
             float hunger = 85f, float energy = 85f, float health = 100f, bool alive = true,
-            NpcActivity activity = NpcActivity.Rest)
+            NpcActivity activity = NpcActivity.Rest, int lastMealSlot = -1)
         {
             this.npcId = npcId;
             this.displayName = displayName;
@@ -31,6 +32,7 @@ namespace LeftBehind.Simulation
             this.health = health;
             this.alive = alive;
             this.activity = activity;
+            this.lastMealSlot = lastMealSlot;
         }
     }
 
@@ -38,11 +40,18 @@ namespace LeftBehind.Simulation
     {
         private readonly Dictionary<string, NpcState> _npcs = new Dictionary<string, NpcState>(StringComparer.Ordinal);
 
+        public static int GetMealSlot(float hour)
+        {
+            if (hour >= 7f && hour < 8f) return 0;
+            if (hour >= 12f && hour < 13f) return 1;
+            if (hour >= 18f && hour < 19f) return 2;
+            return -1;
+        }
+
         public static NpcActivity GetScheduledActivity(NpcRole role, float hour)
         {
             if (hour < 6f || hour >= 22f) return NpcActivity.Sleep;
-            if ((hour >= 7f && hour < 8f) || (hour >= 12f && hour < 13f) || (hour >= 18f && hour < 19f))
-                return NpcActivity.Eat;
+            if (GetMealSlot(hour) >= 0) return NpcActivity.Eat;
             if (hour >= 9f && hour < 17f)
                 return role == NpcRole.Guard ? NpcActivity.Patrol : NpcActivity.Work;
             return NpcActivity.Rest;
@@ -64,17 +73,22 @@ namespace LeftBehind.Simulation
             return true;
         }
 
-        public void Tick(float gameHours, float currentHour, IInventory sharedStorage = null, string foodItemId = "CookedRice")
+        public void Tick(float gameHours, float currentHour, IInventory sharedStorage = null,
+            string foodItemId = "CookedRice", int currentDay = 1)
         {
             if (gameHours <= 0f) return;
 
             // Step in at most 1-hour slices so long time skips honor hourly schedules.
+            // Track day*10+mealSlot so each NPC consumes at most 1 food per meal window.
             float remaining = gameHours;
             float hour = currentHour;
+            int day = currentDay < 1 ? 1 : currentDay;
             var keys = new List<string>(_npcs.Keys);
             while (remaining > 0f)
             {
                 float step = remaining > 1f ? 1f : remaining;
+                int slot = GetMealSlot(hour);
+                int mealKey = slot >= 0 ? (day * 10 + slot) : -1;
                 for (int i = 0; i < keys.Count; ++i)
                 {
                     var n = _npcs[keys[i]];
@@ -84,17 +98,23 @@ namespace LeftBehind.Simulation
                     n.energy = n.activity == NpcActivity.Sleep
                         ? Clamp0100(n.energy + 12f * step)
                         : Clamp0100(n.energy - 2.0f * step);
-                    if (n.activity == NpcActivity.Eat && sharedStorage != null &&
+                    if (mealKey >= 0 && n.lastMealSlot != mealKey && sharedStorage != null &&
                         !string.IsNullOrEmpty(foodItemId) &&
                         sharedStorage.TryRemove(Container.Locker, foodItemId, 1))
                     {
                         n.hunger = Clamp0100(n.hunger + 35f);
+                        n.lastMealSlot = mealKey;
                     }
                     if (n.hunger <= 0f) n.health = Clamp0100(n.health - 2f * step);
                     if (n.health <= 0f) n.alive = false;
                     _npcs[keys[i]] = n;
                 }
-                hour = (hour + step) % 24f;
+                hour += step;
+                while (hour >= 24f)
+                {
+                    hour -= 24f;
+                    day++;
+                }
                 remaining -= step;
             }
         }
@@ -114,14 +134,23 @@ namespace LeftBehind.Simulation
             return arr;
         }
 
-        public bool TryRestore(NpcState[] snapshot)
+        public static bool IsValidSnapshot(NpcState[] snapshot)
         {
             if (snapshot == null) return false;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < snapshot.Length; ++i)
             {
-                if (string.IsNullOrWhiteSpace(snapshot[i].npcId) || !seen.Add(snapshot[i].npcId)) return false;
+                var n = snapshot[i];
+                if (string.IsNullOrWhiteSpace(n.npcId) || !seen.Add(n.npcId)) return false;
+                if (n.hunger < 0f || n.hunger > 100f || n.energy < 0f || n.energy > 100f || n.health < 0f || n.health > 100f)
+                    return false;
             }
+            return true;
+        }
+
+        public bool TryRestore(NpcState[] snapshot)
+        {
+            if (!IsValidSnapshot(snapshot)) return false;
             _npcs.Clear();
             for (int i = 0; i < snapshot.Length; ++i) _npcs[snapshot[i].npcId] = snapshot[i];
             return true;

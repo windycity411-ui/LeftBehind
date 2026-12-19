@@ -81,9 +81,14 @@ namespace LeftBehind.Simulation
         public ChronicleEntry[] CaptureChronicle() => _chronicle.ToArray();
         public HallOfFameRecord[] CaptureHallOfFame() => _hallOfFame.ToArray();
 
+        public static bool IsValidSnapshot(ChronicleEntry[] chronicle, HallOfFameRecord[] hallOfFame, int legacyPoints)
+        {
+            return chronicle != null && hallOfFame != null && legacyPoints >= 0;
+        }
+
         public bool TryRestore(ChronicleEntry[] chronicle, HallOfFameRecord[] hallOfFame, bool retired, int legacyPoints)
         {
-            if (chronicle == null || hallOfFame == null || legacyPoints < 0) return false;
+            if (!IsValidSnapshot(chronicle, hallOfFame, legacyPoints)) return false;
             _chronicle.Clear();
             _chronicle.AddRange(chronicle);
             _hallOfFame.Clear();

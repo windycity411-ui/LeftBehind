@@ -100,7 +100,7 @@ namespace LeftBehind.Simulation
             return arr;
         }
 
-        public bool TryRestore(ActiveCrisisEntry[] snapshot)
+        public static bool IsValidSnapshot(ActiveCrisisEntry[] snapshot)
         {
             if (snapshot == null) return false;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -110,6 +110,12 @@ namespace LeftBehind.Simulation
                     snapshot[i].severity < 1 || snapshot[i].severity > 3 || snapshot[i].remainingHours < 0f)
                     return false;
             }
+            return true;
+        }
+
+        public bool TryRestore(ActiveCrisisEntry[] snapshot)
+        {
+            if (!IsValidSnapshot(snapshot)) return false;
             _events.Clear();
             for (int i = 0; i < snapshot.Length; ++i) _events[snapshot[i].eventId] = snapshot[i];
             return true;

@@ -77,7 +77,7 @@ namespace LeftBehind.Simulation
             return arr;
         }
 
-        public bool TryRestore(RegionDiscoveryEntry[] snapshot)
+        public static bool IsValidSnapshot(RegionDiscoveryEntry[] snapshot)
         {
             if (snapshot == null) return false;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -87,6 +87,12 @@ namespace LeftBehind.Simulation
                     snapshot[i].distanceKm < 0f)
                     return false;
             }
+            return true;
+        }
+
+        public bool TryRestore(RegionDiscoveryEntry[] snapshot)
+        {
+            if (!IsValidSnapshot(snapshot)) return false;
             _regions.Clear();
             for (int i = 0; i < snapshot.Length; ++i) _regions[snapshot[i].regionId] = snapshot[i];
             return true;

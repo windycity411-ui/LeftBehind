@@ -172,7 +172,7 @@ namespace LeftBehind.Runtime
 
             Regions.Tick(gameHours, Clock.IsNight, Clock.Weather, id => BaseResources.IsRegionGeneratorRepaired(id));
             Seasons.TickSpoilage(gameHours, season, Regions.HasPower(GetCurrentRegionId()));
-            Npcs.Tick(gameHours, Clock.Hour, Inventory);
+            Npcs.Tick(gameHours, Clock.Hour, Inventory, "CookedRice", Clock.Day);
             Crises.Tick(gameHours);
         }
 
@@ -301,29 +301,48 @@ namespace LeftBehind.Runtime
                 error = "Invalid base expansion level.";
                 return false;
             }
-            if (data.placedBuilds != null && !HasUniqueIds(data.placedBuilds, b => b.stableId))
+            if (data.placedBuilds != null &&
+                !BaseBuildingService.IsValidSnapshot(data.placedBuilds, data.baseExpansionLevel < 1 ? 1 : data.baseExpansionLevel))
             {
-                error = "Invalid or duplicate placed build ID.";
+                error = "Invalid or duplicate placed build snapshot.";
                 return false;
             }
-            if (data.npcs != null && !HasUniqueIds(data.npcs, n => n.npcId))
+            if (data.npcs != null && !NpcScheduleService.IsValidSnapshot(data.npcs))
             {
-                error = "Invalid or duplicate NPC ID.";
+                error = "Invalid or duplicate NPC snapshot.";
                 return false;
             }
-            if (data.activeCrises != null && !HasUniqueIds(data.activeCrises, c => c.eventId))
+            if (data.relationships != null && !RelationshipService.IsValidSnapshot(data.relationships))
             {
-                error = "Invalid or duplicate crisis event ID.";
+                error = "Invalid or duplicate relationship snapshot.";
                 return false;
             }
-            if (data.quests != null && !HasUniqueIds(data.quests, q => q.questId))
+            if (data.barterOffers != null && !EconomyService.IsValidSnapshot(data.barterOffers))
             {
-                error = "Invalid or duplicate quest ID.";
+                error = "Invalid or duplicate barter offer snapshot.";
                 return false;
             }
-            if (data.legacyPoints < 0)
+            if (data.discoveredRegions != null && !ExplorationService.IsValidSnapshot(data.discoveredRegions))
             {
-                error = "Invalid negative legacy points.";
+                error = "Invalid or duplicate exploration region snapshot.";
+                return false;
+            }
+            if (data.activeCrises != null && !CrisisEventService.IsValidSnapshot(data.activeCrises))
+            {
+                error = "Invalid or duplicate crisis event snapshot.";
+                return false;
+            }
+            if (data.quests != null && !QuestStoryService.IsValidSnapshot(data.quests, data.unlockedLore ?? Array.Empty<string>()))
+            {
+                error = "Invalid or duplicate quest snapshot.";
+                return false;
+            }
+            if (!LegacyChronicleService.IsValidSnapshot(
+                data.chronicle ?? Array.Empty<ChronicleEntry>(),
+                data.hallOfFame ?? Array.Empty<HallOfFameRecord>(),
+                data.legacyPoints))
+            {
+                error = "Invalid chronicle or legacy points snapshot.";
                 return false;
             }
             var available = new HashSet<string>(StringComparer.Ordinal);

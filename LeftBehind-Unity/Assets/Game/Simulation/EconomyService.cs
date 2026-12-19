@@ -70,7 +70,7 @@ namespace LeftBehind.Simulation
             return arr;
         }
 
-        public bool TryRestore(BarterOffer[] snapshot)
+        public static bool IsValidSnapshot(BarterOffer[] snapshot)
         {
             if (snapshot == null) return false;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -81,6 +81,12 @@ namespace LeftBehind.Simulation
                     o.giveCount <= 0 || o.receiveCount <= 0 || o.stock < 0)
                     return false;
             }
+            return true;
+        }
+
+        public bool TryRestore(BarterOffer[] snapshot)
+        {
+            if (!IsValidSnapshot(snapshot)) return false;
             _offers.Clear();
             for (int i = 0; i < snapshot.Length; ++i) _offers[snapshot[i].offerId] = snapshot[i];
             return true;

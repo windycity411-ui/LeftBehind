@@ -28,7 +28,8 @@ internal static class AllModulesTests
         TestRegionalGridP7();
         TestChloeReviewA1ToA7();
         TestSeasonsP8();
-        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport, P7, A1-A7, P8");
+        TestMealsAndStaticValidation();
+        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport, P7, A1-A7, P8, MealsAndAtomic");
     }
 
     private static void TestSkillsSurvivalFarmingCrafting()
@@ -338,5 +339,45 @@ internal static class AllModulesTests
         // Old save empty array compat.
         Check(seasons.TryRestoreFood(Array.Empty<FoodFreshnessEntry>()) && seasons.CaptureFood().Length == 0,
             "P8: empty food array loads cleanly");
+    }
+
+    private static void TestMealsAndStaticValidation()
+    {
+        // 1/60-hour stepping over 24 hours: 1 NPC consumes EXACTLY 3 meals (breakfast, lunch, dinner).
+        var npcs = new NpcScheduleService();
+        var locker = new InventoryService();
+        locker.Add(Container.Locker, "CookedRice", 10);
+        npcs.Register(new NpcState("npc_a", "민지", NpcRole.Farmer, hunger: 60f));
+
+        float hour = 0f;
+        int day = 1;
+        for (int i = 0; i < 24 * 60; ++i)
+        {
+            npcs.Tick(1f / 60f, hour, locker, "CookedRice", day);
+            hour += 1f / 60f;
+            if (hour >= 24f) { hour -= 24f; day++; }
+        }
+        Check(locker.Count(Container.Locker, "CookedRice") == 7, "1/60h 24h consumes exactly 3 meals (7 left)");
+
+        // Empty locker over 24h in 1/60h slices -> NPC hunger strictly decreases (no free recovery).
+        var hungryNpcs = new NpcScheduleService();
+        var emptyLocker = new InventoryService();
+        hungryNpcs.Register(new NpcState("npc_b", "철수", NpcRole.Cook, hunger: 80f));
+        hour = 0f;
+        day = 1;
+        for (int i = 0; i < 24 * 60; ++i)
+        {
+            hungryNpcs.Tick(1f / 60f, hour, emptyLocker, "CookedRice", day);
+            hour += 1f / 60f;
+            if (hour >= 24f) { hour -= 24f; day++; }
+        }
+        Check(hungryNpcs.TryGet("npc_b", out var starved) && starved.hunger < 30f, "empty locker starves NPC");
+
+        // Static IsValidSnapshot checks reject out-of-range values.
+        Check(!RelationshipService.IsValidSnapshot(new[] { new RelationshipEntry("a", "b", 150, RelationTier.Friend) }), "invalid affinity rejected");
+        Check(!CrisisEventService.IsValidSnapshot(new[] { new ActiveCrisisEntry("c1", CrisisKind.Illness, 1f, 9) }), "invalid severity rejected");
+        Check(!QuestStoryService.IsValidSnapshot(new[] { new QuestStateEntry("q1", "Q", -1, QuestStatus.Active) }, Array.Empty<string>()), "invalid quest step rejected");
+        Check(!ExplorationService.IsValidSnapshot(new[] { new RegionDiscoveryEntry("r1", false, -2f) }), "invalid distance rejected");
+        Check(!NpcScheduleService.IsValidSnapshot(new[] { new NpcState("n1", "N", NpcRole.Farmer, hunger: 120f) }), "invalid npc hunger rejected");
     }
 }

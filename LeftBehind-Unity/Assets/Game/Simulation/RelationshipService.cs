@@ -101,7 +101,7 @@ namespace LeftBehind.Simulation
             return arr;
         }
 
-        public bool TryRestore(RelationshipEntry[] snapshot)
+        public static bool IsValidSnapshot(RelationshipEntry[] snapshot)
         {
             if (snapshot == null) return false;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -112,6 +112,12 @@ namespace LeftBehind.Simulation
                 if (!seen.Add(MakeKey(e.aId, e.bId))) return false;
                 if (e.affinity < -100 || e.affinity > 100) return false;
             }
+            return true;
+        }
+
+        public bool TryRestore(RelationshipEntry[] snapshot)
+        {
+            if (!IsValidSnapshot(snapshot)) return false;
             _edges.Clear();
             for (int i = 0; i < snapshot.Length; ++i) _edges[MakeKey(snapshot[i].aId, snapshot[i].bId)] = snapshot[i];
             return true;

@@ -99,7 +99,7 @@ namespace LeftBehind.Simulation
             return arr;
         }
 
-        public bool TryRestore(PlacedBuildEntry[] snapshot, int expansionLevel = 1)
+        public static bool IsValidSnapshot(PlacedBuildEntry[] snapshot, int expansionLevel)
         {
             if (snapshot == null || expansionLevel < 1) return false;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -108,6 +108,12 @@ namespace LeftBehind.Simulation
                 if (string.IsNullOrWhiteSpace(snapshot[i].stableId) || !seen.Add(snapshot[i].stableId))
                     return false;
             }
+            return true;
+        }
+
+        public bool TryRestore(PlacedBuildEntry[] snapshot, int expansionLevel = 1)
+        {
+            if (!IsValidSnapshot(snapshot, expansionLevel)) return false;
             _placed.Clear();
             for (int i = 0; i < snapshot.Length; ++i) _placed[snapshot[i].stableId] = snapshot[i];
             BaseExpansionLevel = expansionLevel;

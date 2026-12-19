@@ -72,7 +72,7 @@ namespace LeftBehind.Simulation
 
         public string[] CaptureLore() => _loreUnlocked.ToArray();
 
-        public bool TryRestore(QuestStateEntry[] quests, string[] lore)
+        public static bool IsValidSnapshot(QuestStateEntry[] quests, string[] lore)
         {
             if (quests == null || lore == null) return false;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -81,6 +81,12 @@ namespace LeftBehind.Simulation
                 if (string.IsNullOrWhiteSpace(quests[i].questId) || !seen.Add(quests[i].questId) || quests[i].step < 0)
                     return false;
             }
+            return true;
+        }
+
+        public bool TryRestore(QuestStateEntry[] quests, string[] lore)
+        {
+            if (!IsValidSnapshot(quests, lore)) return false;
             _quests.Clear();
             for (int i = 0; i < quests.Length; ++i) _quests[quests[i].questId] = quests[i];
             _loreUnlocked.Clear();
