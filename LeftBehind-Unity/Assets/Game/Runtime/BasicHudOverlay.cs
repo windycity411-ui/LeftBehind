@@ -34,14 +34,23 @@ namespace LeftBehind.Runtime
             if (session.ShowCraftPanel)
                 DrawCraftPanel();
             if (session.MapModel.IsFullMapOpen)
-                GUI.Box(new Rect(Screen.width * 0.2f, Screen.height * 0.15f, Screen.width * 0.6f, Screen.height * 0.7f),
-                    $"전체 지도 (M 닫기) · {MapViewModel.Attribution}");
+            {
+                Rect mapRect = new Rect(Screen.width * 0.2f, Screen.height * 0.15f, Screen.width * 0.6f, Screen.height * 0.7f);
+                GUI.Box(mapRect, $"전체 지도 (M / ESC 닫기) · {MapViewModel.Attribution}");
+                if (GUI.Button(new Rect(mapRect.xMax - 90, mapRect.y + 6, 80, 22), "닫기 (ESC)"))
+                    session.MapModel.IsFullMapOpen = false;
+            }
         }
 
         private void DrawInventoryPanel()
         {
             InventoryState state = session.Inventory.Capture();
-            GUI.Box(new Rect(12, 120, 420, 320), "가방(12) / 창고(24) — Tab 닫기");
+            GUI.Box(new Rect(12, 120, 420, 320), "가방(12) / 창고(24) — Tab / ESC 닫기");
+            if (GUI.Button(new Rect(342, 124, 82, 20), "닫기 (ESC)"))
+            {
+                session.ShowInventoryPanel = false;
+                return;
+            }
 
             float y = 148;
             for (int i = 0; i < state.bag.Length; ++i)
@@ -70,7 +79,12 @@ namespace LeftBehind.Runtime
 
         private void DrawCraftPanel()
         {
-            GUI.Box(new Rect(448, 120, 260, 260), "제작 / 요리");
+            GUI.Box(new Rect(448, 120, 260, 290), "제작 / 요리 — ESC 닫기");
+            if (GUI.Button(new Rect(618, 124, 82, 20), "닫기 (ESC)"))
+            {
+                session.ShowCraftPanel = false;
+                return;
+            }
             float y = 148;
             foreach (var recipe in RecipeCatalog.All)
             {

@@ -110,6 +110,12 @@ namespace LeftBehind.Runtime
         {
             StepSimulation(Time.deltaTime);
 
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (ShowCraftPanel) ShowCraftPanel = false;
+                if (ShowInventoryPanel) ShowInventoryPanel = false;
+                if (MapModel.IsFullMapOpen) MapModel.IsFullMapOpen = false;
+            }
             if (Input.GetKeyDown(KeyCode.F))
             {
                 if (Survival.EatBestFood(Inventory, out string eaten))

@@ -38,7 +38,8 @@ namespace LeftBehind.Runtime
             camGo.tag = "MainCamera";
             camGo.AddComponent<Camera>();
             camGo.transform.SetParent(playerGo.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+            camGo.transform.localPosition = new Vector3(0f, 2.2f, -4.5f);
+            camGo.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
 
             // Props
             CreatePickup(session, "Pickup_ScrapWood", "ScrapWood", 6, new Vector3(2.2f, 0.5f, 2f), new Color(0.55f, 0.35f, 0.2f));
