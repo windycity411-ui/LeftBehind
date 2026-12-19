@@ -68,7 +68,7 @@ namespace LeftBehind.Runtime
 
             session.EnsureInitialized();
 
-            bool uiOpen = session.ShowInventoryPanel || session.ShowCraftPanel || session.MapModel.IsFullMapOpen;
+            bool uiOpen = session.ShowInventoryPanel || session.ShowCraftPanel || session.ShowCookPanel || session.MapModel.IsFullMapOpen;
             if (!uiOpen)
             {
                 bool dragging = Input.GetMouseButton(0) || Input.GetMouseButton(1);

@@ -49,6 +49,7 @@ namespace LeftBehind.Runtime
         public string LastLoadError { get; private set; } = string.Empty;
         public bool ShowInventoryPanel { get; set; }
         public bool ShowCraftPanel { get; set; }
+        public bool ShowCookPanel { get; set; }
 
         private readonly List<CropPlotService> _plots = new List<CropPlotService>();
         private readonly HashSet<string> _rooftopPlotIds = new HashSet<string>(StringComparer.Ordinal);
@@ -352,6 +353,7 @@ namespace LeftBehind.Runtime
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (ShowCraftPanel) ShowCraftPanel = false;
+                if (ShowCookPanel) ShowCookPanel = false;
                 if (ShowInventoryPanel) ShowInventoryPanel = false;
                 if (MapModel.IsFullMapOpen) MapModel.IsFullMapOpen = false;
             }

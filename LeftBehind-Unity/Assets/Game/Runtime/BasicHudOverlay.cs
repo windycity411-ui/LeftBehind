@@ -46,6 +46,8 @@ namespace LeftBehind.Runtime
                 DrawInventoryPanel();
             if (session.ShowCraftPanel)
                 DrawCraftPanel();
+            if (session.ShowCookPanel)
+                DrawCookPanel();
             if (session.MapModel.IsFullMapOpen)
             {
                 Rect mapRect = new Rect(Screen.width * 0.2f, Screen.height * 0.15f, Screen.width * 0.6f, Screen.height * 0.7f);
@@ -167,7 +169,7 @@ namespace LeftBehind.Runtime
 
         private void DrawCraftPanel()
         {
-            GUI.Box(new Rect(448, 120, 260, 290), "제작 / 요리 — ESC 닫기");
+            GUI.Box(new Rect(448, 120, 260, 220), "작업대 제작 — ESC 닫기");
             if (GUI.Button(new Rect(618, 124, 82, 20), "닫기 (ESC)"))
             {
                 session.ShowCraftPanel = false;
@@ -176,14 +178,48 @@ namespace LeftBehind.Runtime
             float y = 148;
             foreach (var recipe in RecipeCatalog.All)
             {
+                if (!recipe.IsWorkbenchCraft)
+                    continue;
                 if (GUI.Button(new Rect(458, y, 240, 24), $"{recipe.DisplayName} ({recipe.Id})"))
                 {
-                    bool ok;
-                    if (recipe.IsWorkbenchCraft)
-                        session.Crafting.TryCraft(recipe.Id, session.Inventory, session.Skills, SkillStage.Studied, out ok, out _, out _);
-                    else
-                        session.Crafting.TryCook(recipe.Id, session.Inventory, session.Skills, out ok, out _, out _);
-                    session.LastMessage = ok ? $"{recipe.DisplayName} 완료" : $"{recipe.DisplayName} 조건 부족/실패";
+                    session.Crafting.TryCraft(recipe.Id, session.Inventory, session.Skills, SkillStage.Studied, out bool ok, out _, out _);
+                    session.LastMessage = ok ? $"{recipe.DisplayName} 제작 완료" : $"{recipe.DisplayName} 재료 부족/실패";
+                }
+                y += 26;
+            }
+        }
+
+        private void DrawCookPanel()
+        {
+            GUI.Box(new Rect(448, 120, 260, 240), "조리대 요리 / 급수 — ESC 닫기");
+            if (GUI.Button(new Rect(618, 124, 82, 20), "닫기 (ESC)"))
+            {
+                session.ShowCookPanel = false;
+                return;
+            }
+            float y = 148;
+            if (GUI.Button(new Rect(458, y, 240, 24), "농업용수 보충 (최대 3개)"))
+            {
+                string regionId = session.GetCurrentRegionId();
+                if (!session.Regions.HasWater(regionId))
+                {
+                    session.LastMessage = "단수 상태 — 전력 또는 수도 복구 필요";
+                }
+                else
+                {
+                    int refilled = LeftBehind.Farming.CropPlotService.RefillFarmWater(session.Inventory);
+                    session.LastMessage = refilled > 0 ? $"농업용수 {refilled}개 보충" : "이미 3개 이상 보유 중";
+                }
+            }
+            y += 30;
+            foreach (var recipe in RecipeCatalog.All)
+            {
+                if (!recipe.IsCooking)
+                    continue;
+                if (GUI.Button(new Rect(458, y, 240, 24), $"{recipe.DisplayName} ({recipe.Id})"))
+                {
+                    session.Crafting.TryCook(recipe.Id, session.Inventory, session.Skills, out bool ok, out _, out _);
+                    session.LastMessage = ok ? $"{recipe.DisplayName} 요리 완료" : $"{recipe.DisplayName} 재료 부족/실패";
                 }
                 y += 26;
             }

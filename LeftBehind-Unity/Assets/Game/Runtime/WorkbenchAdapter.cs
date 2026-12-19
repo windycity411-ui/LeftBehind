@@ -6,6 +6,7 @@ namespace LeftBehind.Runtime
 
         public override bool TryInteract(string actorId)
         {
+            session.ShowCookPanel = false;
             session.ShowCraftPanel = !session.ShowCraftPanel;
             return true;
         }
