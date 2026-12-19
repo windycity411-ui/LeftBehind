@@ -48,6 +48,10 @@ namespace LeftBehind.Runtime
                 DrawCraftPanel();
             if (session.ShowCookPanel)
                 DrawCookPanel();
+            if (session.ShowFeaturePanel)
+                DrawFeaturePanel();
+            if (GUI.Button(new Rect(12, 150, 180, 24), "생활·마을·탐사 메뉴 (L)"))
+                session.ShowFeaturePanel = !session.ShowFeaturePanel;
             if (session.MapModel.IsFullMapOpen)
             {
                 Rect mapRect = new Rect(Screen.width * 0.2f, Screen.height * 0.15f, Screen.width * 0.6f, Screen.height * 0.7f);
@@ -218,6 +222,124 @@ namespace LeftBehind.Runtime
                     session.LastMessage = ok ? $"{recipe.DisplayName} 요리 완료" : $"{recipe.DisplayName} 재료 부족/실패";
                 }
                 y += 26;
+            }
+        }
+
+        private void DrawFeaturePanel()
+        {
+            Rect rect = new Rect(12, 182, 460, 420);
+            GUI.Box(rect, "생활·마을·탐사 (L / ESC 닫기)");
+            if (GUI.Button(new Rect(rect.xMax - 90, rect.y + 4, 82, 20), "닫기 (ESC)"))
+            {
+                session.ShowFeaturePanel = false;
+                return;
+            }
+
+            float y = rect.y + 32;
+            // P9: Building & rooftop planter
+            GUI.Label(new Rect(22, y, 440, 20), $"[거점 건설] 확장 Lv.{session.Building.BaseExpansionLevel} · 벽 {session.Building.CountByKind(LeftBehind.Simulation.BuildKind.Wall)} · 옥상화분 {session.Building.CountByKind(LeftBehind.Simulation.BuildKind.RooftopPlanter)}");
+            y += 22;
+            if (GUI.Button(new Rect(22, y, 140, 24), "방어벽 (판자 2)"))
+            {
+                int idx = session.Building.CountByKind(LeftBehind.Simulation.BuildKind.Wall) + 1;
+                var entry = new LeftBehind.Simulation.PlacedBuildEntry($"wall_{idx}", "home202", LeftBehind.Simulation.BuildKind.Wall, "WoodPlank", idx * 1.5f, 0, 1, 0);
+                bool ok = session.Building.TryPlace(entry, session.Inventory);
+                session.LastMessage = ok ? "방어벽 설치 완료" : "판자 부족 또는 위치 겹침";
+                session.EvaluateQuestProgress();
+            }
+            if (GUI.Button(new Rect(168, y, 140, 24), "옥상화분 (판자 3)"))
+            {
+                int idx = session.Building.CountByKind(LeftBehind.Simulation.BuildKind.RooftopPlanter) + 1;
+                bool ok = session.PlaceRooftopPlanter($"roof_{idx}", "home202", idx * 1.5f, 4, 2, out _);
+                session.LastMessage = ok ? "옥상 화분 설치 완료" : "판자 부족 또는 위치 겹침";
+            }
+            if (GUI.Button(new Rect(314, y, 140, 24), "거점 확장 (판자 10)"))
+            {
+                bool ok = session.Building.TryExpandBase(session.Inventory, 10);
+                session.LastMessage = ok ? $"거점 Lv.{session.Building.BaseExpansionLevel} 확장 완료" : "판자 부족";
+            }
+
+            y += 32;
+            // P10 & P11: NPC & Relationship
+            string npcInfo = "등록된 NPC 없음";
+            if (session.Npcs.TryGet("npc_minji", out var minji))
+            {
+                int aff = 0;
+                foreach (var rel in session.Relationships.Capture())
+                    if (rel.aId == "npc_minji" || rel.bId == "npc_minji") aff = rel.affinity;
+                npcInfo = $"민지 (농부) · 포만 {Mathf.RoundToInt(minji.hunger)} · 호감도 {aff}";
+            }
+            GUI.Label(new Rect(22, y, 440, 20), $"[동료·관계] {npcInfo}");
+            y += 22;
+            if (GUI.Button(new Rect(22, y, 140, 24), "대화 (일 1회 +5)"))
+                session.LastMessage = session.TalkToNpc("npc_minji") ? "민지와 대화 (+5)" : "오늘 이미 대화했습니다.";
+            if (GUI.Button(new Rect(168, y, 140, 24), "라면 선물 (+12)"))
+                session.LastMessage = session.GiftNpc("npc_minji", "InstantNoodles") ? "라면 선물 (+12)" : "라면이 부족합니다.";
+            if (GUI.Button(new Rect(314, y, 140, 24), "밥 선물 (+20)"))
+                session.LastMessage = session.GiftNpc("npc_minji", "CookedRice") ? "밥 선물 (+20)" : "밥이 부족합니다.";
+
+            y += 32;
+            // P12: Barter Economy
+            GUI.Label(new Rect(22, y, 440, 20), "[물물교환]");
+            y += 22;
+            foreach (var offer in session.Economy.Capture())
+            {
+                string label = $"{ItemDisplayNames.Get(offer.giveItemId)} {offer.giveCount} → {ItemDisplayNames.Get(offer.receiveItemId)} {offer.receiveCount} (재고 {offer.stock})";
+                if (GUI.Button(new Rect(22, y, 432, 22), label))
+                    session.LastMessage = session.Economy.TryExecuteBarter(offer.offerId, session.Inventory) ? "교환 완료" : "재고/재료 부족";
+                y += 24;
+            }
+
+            y += 8;
+            // P13: Exploration
+            GUI.Label(new Rect(22, y, 440, 20), $"[탐사] 이동수단: {FormatTransport(session.Exploration.ActiveTransport)}");
+            y += 22;
+            if (GUI.Button(new Rect(22, y, 100, 22), "도보")) session.Exploration.ActiveTransport = LeftBehind.Simulation.TransportKind.Walk;
+            if (GUI.Button(new Rect(128, y, 100, 22), "자전거")) session.Exploration.ActiveTransport = LeftBehind.Simulation.TransportKind.Bicycle;
+            if (GUI.Button(new Rect(234, y, 108, 22), "역 탐사"))
+            {
+                session.LastMessage = session.TravelToRegion("station", out float h) ? $"역 탐사 완료 ({h:0.0}시간 경과)" : "탐사 실패";
+                session.EvaluateQuestProgress();
+            }
+            if (GUI.Button(new Rect(348, y, 106, 22), "시장 탐사"))
+                session.LastMessage = session.TravelToRegion("market", out float h) ? $"시장 탐사 완료 ({h:0.0}시간 경과)" : "탐사 실패";
+
+            y += 30;
+            // P14: Crises
+            GUI.Label(new Rect(22, y, 440, 20), $"[위기] 활성 {session.Crises.ActiveCount}건");
+            y += 22;
+            if (GUI.Button(new Rect(22, y, 210, 22), "테스트: 한파 날씨 전환"))
+            {
+                session.Clock.Weather = LeftBehind.Simulation.WorldWeather.Cold;
+                session.EvaluateScheduledCrises();
+                session.LastMessage = "한파 발생 테스트";
+            }
+            if (GUI.Button(new Rect(244, y, 210, 22), "로비 전력 복구(정전 해제)"))
+            {
+                session.RestoreRegionGridPower("lobby");
+                session.LastMessage = "로비 전력 복구";
+            }
+
+            y += 30;
+            // P15: Quests
+            GUI.Label(new Rect(22, y, 440, 20), "[퀘스트]");
+            y += 20;
+            foreach (var q in session.Quests.CaptureQuests())
+            {
+                string st = q.status == LeftBehind.Simulation.QuestStatus.Completed ? "완료" : "진행 중";
+                GUI.Label(new Rect(26, y, 430, 18), $"• {q.title} — {st}");
+                y += 18;
+            }
+        }
+
+        private static string FormatTransport(LeftBehind.Simulation.TransportKind t)
+        {
+            switch (t)
+            {
+                case LeftBehind.Simulation.TransportKind.Bicycle: return "자전거";
+                case LeftBehind.Simulation.TransportKind.Motorbike: return "오토바이";
+                case LeftBehind.Simulation.TransportKind.Car: return "자동차";
+                default: return "도보";
             }
         }
     }

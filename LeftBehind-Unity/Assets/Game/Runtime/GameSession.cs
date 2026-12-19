@@ -50,6 +50,7 @@ namespace LeftBehind.Runtime
         public bool ShowInventoryPanel { get; set; }
         public bool ShowCraftPanel { get; set; }
         public bool ShowCookPanel { get; set; }
+        public bool ShowFeaturePanel { get; set; }
 
         private readonly List<CropPlotService> _plots = new List<CropPlotService>();
         private readonly HashSet<string> _rooftopPlotIds = new HashSet<string>(StringComparer.Ordinal);
@@ -355,8 +356,11 @@ namespace LeftBehind.Runtime
                 if (ShowCraftPanel) ShowCraftPanel = false;
                 if (ShowCookPanel) ShowCookPanel = false;
                 if (ShowInventoryPanel) ShowInventoryPanel = false;
+                if (ShowFeaturePanel) ShowFeaturePanel = false;
                 if (MapModel.IsFullMapOpen) MapModel.IsFullMapOpen = false;
             }
+            if (Input.GetKeyDown(KeyCode.L))
+                ShowFeaturePanel = !ShowFeaturePanel;
             if (Input.GetKeyDown(KeyCode.F))
             {
                 if (Survival.EatBestFood(Inventory, out string eaten))

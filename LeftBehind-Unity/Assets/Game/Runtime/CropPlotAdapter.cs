@@ -35,7 +35,7 @@ namespace LeftBehind.Runtime
                 if (Plot.State.growth >= 1f)
                     return Plot.State.isRice ? "E 밭벼 수확" : "E 채소 수확";
                 int pct = Mathf.FloorToInt(Plot.State.growth * 100f);
-                return $"성장 {pct}% (자연 성장 중)";
+                return $"성장 {pct}%";
             }
         }
 
@@ -58,7 +58,7 @@ namespace LeftBehind.Runtime
                 return ok;
             }
 
-            session.LastMessage = $"자연 성장 중 ({Mathf.FloorToInt(Plot.State.growth * 100f)}%)";
+            session.LastMessage = $"성장 {Mathf.FloorToInt(Plot.State.growth * 100f)}%";
             return true;
         }
     }
