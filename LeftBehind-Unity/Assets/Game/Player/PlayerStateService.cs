@@ -23,11 +23,17 @@ namespace LeftBehind.Player
         public float SprintMultiplier { get; set; } = 1.5f;
         public float MinPitch { get; set; } = -60f;
         public float MaxPitch { get; set; } = 60f;
+        public float Gravity { get; set; } = -18.0f;
+        public float JumpVelocity { get; set; } = 6.8f;
+        public float GroundY { get; set; } = 0f;
 
         public Vec3 Position { get; private set; }
         public float YawDegrees { get; private set; }
         public float PitchDegrees { get; private set; }
         public bool IsMoving { get; private set; }
+        public float VerticalVelocity { get; private set; }
+        public bool IsGrounded { get; private set; } = true;
+        public bool IsJumping { get; private set; }
 
         public void Look(float deltaYaw, float deltaPitch)
         {
@@ -73,11 +79,49 @@ namespace LeftBehind.Player
             IsMoving = true;
         }
 
+        public bool TryJump()
+        {
+            if (!IsGrounded)
+                return false;
+
+            VerticalVelocity = JumpVelocity;
+            IsGrounded = false;
+            IsJumping = true;
+            return true;
+        }
+
+        public void StepVertical(float deltaSeconds)
+        {
+            if (deltaSeconds <= 0f)
+                return;
+
+            if (IsGrounded && VerticalVelocity <= 0f)
+            {
+                if (Math.Abs(Position.y - GroundY) > 0.0001f)
+                    Position = new Vec3(Position.x, GroundY, Position.z);
+                return;
+            }
+
+            VerticalVelocity += Gravity * deltaSeconds;
+            float nextY = Position.y + VerticalVelocity * deltaSeconds;
+            if (nextY <= GroundY)
+            {
+                nextY = GroundY;
+                VerticalVelocity = 0f;
+                IsGrounded = true;
+                IsJumping = false;
+            }
+            Position = new Vec3(Position.x, nextY, Position.z);
+        }
+
         public void Teleport(Vec3 position, float yawDegrees)
         {
             Position = position;
             YawDegrees = WrapAngle(yawDegrees);
             IsMoving = false;
+            VerticalVelocity = 0f;
+            IsGrounded = true;
+            IsJumping = false;
         }
 
         public PlayerTransformState Capture()
@@ -94,6 +138,9 @@ namespace LeftBehind.Player
             if (p > MaxPitch) p = MaxPitch;
             PitchDegrees = p;
             IsMoving = false;
+            VerticalVelocity = 0f;
+            IsGrounded = true;
+            IsJumping = false;
         }
 
         private static float WrapAngle(float degrees)

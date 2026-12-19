@@ -16,6 +16,8 @@ namespace LeftBehind.Runtime
         private static readonly int AnimSpeed = Animator.StringToHash("Speed");
         private static readonly int AnimMotionSpeed = Animator.StringToHash("MotionSpeed");
         private static readonly int AnimGrounded = Animator.StringToHash("Grounded");
+        private static readonly int AnimJump = Animator.StringToHash("Jump");
+        private static readonly int AnimFreeFall = Animator.StringToHash("FreeFall");
 
         private void Start()
         {
@@ -28,6 +30,7 @@ namespace LeftBehind.Runtime
             {
                 session.EnsureInitialized();
                 Vector3 p = transform.position;
+                session.Player.GroundY = p.y;
                 session.Player.Teleport(new Vec3(p.x, p.y, p.z), transform.eulerAngles.y);
             }
         }
@@ -69,6 +72,7 @@ namespace LeftBehind.Runtime
             session.EnsureInitialized();
 
             bool uiOpen = session.ShowInventoryPanel || session.ShowCraftPanel || session.ShowCookPanel || session.ShowFeaturePanel || session.MapModel.IsFullMapOpen;
+            bool run = true;
             if (!uiOpen)
             {
                 bool dragging = Input.GetMouseButton(0) || Input.GetMouseButton(1);
@@ -90,8 +94,13 @@ namespace LeftBehind.Runtime
 
                 float forward = Input.GetAxisRaw("Vertical");
                 float right = Input.GetAxisRaw("Horizontal");
-                bool sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                session.Player.MoveLocal(forward, right, Time.deltaTime, sprint);
+                // Default to run; hold Shift to walk.
+                bool walk = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                run = !walk;
+                session.Player.MoveLocal(forward, right, Time.deltaTime, run);
+
+                if (Input.GetKeyDown(KeyCode.Space))
+                    session.Player.TryJump();
 
                 if (Input.GetKeyDown(KeyCode.E))
                 {
@@ -104,6 +113,8 @@ namespace LeftBehind.Runtime
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
+
+            session.Player.StepVertical(Time.deltaTime);
 
             Vec3 pos = session.Player.Position;
             transform.position = new Vector3(pos.x, pos.y, pos.z);
@@ -122,11 +133,15 @@ namespace LeftBehind.Runtime
 
             if (characterAnimator != null)
             {
-                bool sprinting = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                float targetSpeed = session.Player.IsMoving ? (sprinting ? 6.0f : 2.0f) : 0f;
+                float targetSpeed = session.Player.IsMoving ? (run ? 6.0f : 2.0f) : 0f;
+                bool grounded = session.Player.IsGrounded;
+                bool jumpingUp = session.Player.IsJumping && session.Player.VerticalVelocity > 0f;
+                bool freeFall = !grounded && session.Player.VerticalVelocity <= 0f;
                 characterAnimator.SetFloat(AnimSpeed, targetSpeed);
                 characterAnimator.SetFloat(AnimMotionSpeed, session.Player.IsMoving ? 1f : 0f);
-                characterAnimator.SetBool(AnimGrounded, true);
+                characterAnimator.SetBool(AnimGrounded, grounded);
+                characterAnimator.SetBool(AnimJump, jumpingUp);
+                characterAnimator.SetBool(AnimFreeFall, freeFall);
             }
         }
     }
