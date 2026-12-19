@@ -44,10 +44,37 @@ namespace LeftBehind.Simulation
                 e = new RelationshipEntry(swap ? b : a, swap ? a : b, 0, RelationTier.Stranger);
             }
             e.affinity = Math.Max(-100, Math.Min(100, e.affinity + delta));
-            if (e.tier < RelationTier.Dating)
-                e.tier = e.affinity >= 60 ? RelationTier.Friend : e.affinity >= 20 ? RelationTier.Acquaintance : RelationTier.Stranger;
+            if (e.tier == RelationTier.Married && e.affinity < 50)
+                e.tier = DemoteByAffinity(e.affinity, allowDating: true);
+            else if (e.tier == RelationTier.Dating && e.affinity < 40)
+                e.tier = DemoteByAffinity(e.affinity, allowDating: false);
+            else if (e.tier < RelationTier.Dating)
+                e.tier = DemoteByAffinity(e.affinity, allowDating: false);
             _edges[key] = e;
             return true;
+        }
+
+        private static RelationTier DemoteByAffinity(int affinity, bool allowDating)
+        {
+            if (allowDating && affinity >= 40) return RelationTier.Dating;
+            if (affinity >= 60) return RelationTier.Friend;
+            if (affinity >= 40) return RelationTier.Friend;
+            if (affinity >= 20) return RelationTier.Acquaintance;
+            return RelationTier.Stranger;
+        }
+
+        private bool IsAlreadyMarried(string personId)
+        {
+            foreach (var e in _edges.Values)
+            {
+                if (e.tier == RelationTier.Married &&
+                    (string.Equals(e.aId, personId, StringComparison.Ordinal) ||
+                     string.Equals(e.bId, personId, StringComparison.Ordinal)))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public bool TrySetTier(string a, string b, RelationTier next)
@@ -55,7 +82,11 @@ namespace LeftBehind.Simulation
             string key = MakeKey(a, b);
             if (!_edges.TryGetValue(key, out var e)) return false;
             if (next == RelationTier.Dating && e.affinity < 70) return false;
-            if (next == RelationTier.Married && (e.tier != RelationTier.Dating || e.affinity < 90)) return false;
+            if (next == RelationTier.Married)
+            {
+                if (e.tier != RelationTier.Dating || e.affinity < 90) return false;
+                if (IsAlreadyMarried(a) || IsAlreadyMarried(b)) return false;
+            }
             e.tier = next;
             _edges[key] = e;
             return true;

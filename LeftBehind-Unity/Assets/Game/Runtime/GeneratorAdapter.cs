@@ -2,12 +2,14 @@ namespace LeftBehind.Runtime
 {
     public sealed class GeneratorAdapter : InteractableAdapterBase
     {
+        public string regionId = "home202";
+
         protected override void Start()
         {
             if (session != null)
             {
                 session.EnsureInitialized();
-                session.BaseResources.RegisterGenerator(TargetId);
+                session.BaseResources.RegisterGenerator(TargetId, false, regionId);
             }
             base.Start();
         }

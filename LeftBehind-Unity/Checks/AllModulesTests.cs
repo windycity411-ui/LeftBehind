@@ -26,7 +26,8 @@ internal static class AllModulesTests
         TestSimulationPlayerWorldSaveUI();
         TestUeSaveImporter();
         TestRegionalGridP7();
-        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport, P7");
+        TestChloeReviewA1ToA7();
+        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport, P7, A1-A7");
     }
 
     private static void TestSkillsSurvivalFarmingCrafting()
@@ -194,8 +195,12 @@ internal static class AllModulesTests
         Check(!grid.HasPower("home202") && !grid.HasWater("home202"), "initial blackout & water outage");
 
         // Daytime Clear solar generates 2kW and charges battery 2kWh/h (capped at 4kWh).
+        // A-1: Water is independent of electricity!
         grid.Tick(3f, isNight: false, WorldWeather.Clear);
-        Check(grid.HasPower("home202") && grid.HasWater("home202"), "solar powers home202 + water pump");
+        Check(grid.HasPower("home202") && !grid.HasWater("home202"), "A-1: power ON + water OFF stays outage");
+        grid.SetGridWater("lobby", true);
+        Check(!grid.HasPower("lobby") && grid.HasWater("lobby"), "A-1: power OFF + water ON works");
+        grid.SetGridWater("lobby", false);
         Check(grid.TryGetRegion("home202", out var charged) && Math.Abs(charged.batteryChargeKwh - 4f) < 0.001f, "battery capped at 4kWh");
 
         // Night drops solar to 0 and drains battery while keeping power online.
@@ -207,9 +212,11 @@ internal static class AllModulesTests
         grid.Tick(1f, isNight: false, WorldWeather.Rain);
         Check(grid.TryGetRegion("home202", out var rainy) && Math.Abs(rainy.lastSolarOutputKw - 0.4f) < 0.001f, "rain solar factor 0.2");
 
-        // Backup generator powers lobby during blackout.
+        // Backup generator powers lobby during blackout (water still independent unless pump/grid water on).
         grid.SetBackupGenerator("lobby", true);
-        Check(grid.HasPower("lobby") && grid.HasWater("lobby"), "generator restores lobby power/water");
+        Check(grid.HasPower("lobby") && !grid.HasWater("lobby"), "generator restores lobby power only");
+        grid.SetPumpPower("lobby", true);
+        Check(grid.HasWater("lobby"), "explicit pumpPowerOn restores lobby water");
 
         // Strict snapshot validation: reject duplicate regionId & battery overflow without mutating.
         var dup = new[] { new RegionUtilityState("lobby"), new RegionUtilityState("lobby") };
@@ -220,5 +227,85 @@ internal static class AllModulesTests
         // Rewind to empty snapshot resets omitted registered regions back to default (blackout/outage).
         Check(grid.TryRestore(Array.Empty<RegionUtilityState>()), "empty restore succeeds");
         Check(!grid.HasPower("lobby") && !grid.HasPower("home202"), "omitted regions reset to defaults on rewind");
+    }
+
+    private static void TestChloeReviewA1ToA7()
+    {
+        // A-2: Per-region generator isolation
+        var res = new BaseResourceService();
+        var skills = new SkillService(() => 0.1f);
+        skills.LearnFromRelic("Electrical", "전기", 10);
+        var inv = new InventoryService();
+        inv.Add(Container.Bag, "Screwdriver", 1);
+        inv.Add(Container.Bag, "Gasoline", 1);
+        res.RegisterGenerator("gen_202", false, "home202");
+        Check(res.TryRepairGenerator("gen_202", inv, skills, out bool repOk) && repOk, "A-2: repair gen_202");
+        Check(res.IsRegionGeneratorRepaired("home202"), "A-2: home202 powered");
+        Check(!res.IsRegionGeneratorRepaired("outdoor") && !res.IsRegionGeneratorRepaired("lobby"), "A-2: other regions stay off");
+
+        // A-3: Atomic demolish rollback prevents plank duplication on nearly full bag
+        var build = new BaseBuildingService();
+        var bag = new InventoryService();
+        bag.Add(Container.Bag, "WoodPlank", 4);
+        Check(build.TryPlace(new PlacedBuildEntry("roof_1", "home202", BuildKind.Roof, "WoodPlank", 0, 0, 0, 0), bag), "A-3: place roof");
+        // Fill bag so only 1 plank fits (Roof refund is 2).
+        bag.Add(Container.Bag, "WoodPlank", 19);
+        bag.Add(Container.Bag, "HexWrenchSet", 11);
+        int planksBefore = bag.Count(Container.Bag, "WoodPlank");
+        Check(!build.TryDemolish("roof_1", bag, out int refunded) && refunded == 0, "A-3: demolish fails atomically");
+        Check(bag.Count(Container.Bag, "WoodPlank") == planksBefore, "A-3: plank count unchanged (no dupe)");
+        Check(build.CountByKind(BuildKind.Roof) == 1, "A-3: roof preserved");
+
+        // A-4: Shared CalendarRules boundary checks (1/30/31/120/121)
+        Check(CalendarRules.DaysPerMonth == 10 && CalendarRules.DaysPerSeason == 30 && CalendarRules.DaysPerYear == 120, "A-4: constants");
+        Check(SeasonWeatherService.GetSeason(1) == SeasonKind.Spring && CalendarRules.GetYear(1) == 1, "A-4: day 1");
+        Check(SeasonWeatherService.GetSeason(30) == SeasonKind.Spring, "A-4: day 30");
+        Check(SeasonWeatherService.GetSeason(31) == SeasonKind.Summer, "A-4: day 31");
+        Check(SeasonWeatherService.GetSeason(120) == SeasonKind.Winter && CalendarRules.GetYear(120) == 1, "A-4: day 120");
+        Check(SeasonWeatherService.GetSeason(121) == SeasonKind.Spring && CalendarRules.GetYear(121) == 2, "A-4: day 121");
+
+        // A-5: StartingAge in early 20s
+        var legacy = new LegacyChronicleService();
+        Check(legacy.StartingAge >= 21 && legacy.StartingAge <= 23, "A-5: starting age early 20s");
+        Check(LegacyChronicleService.DaysPerYear == CalendarRules.DaysPerYear, "A-5: chronicle uses CalendarRules");
+
+        // A-6: Relationship demotion & single spouse enforcement
+        var rel = new RelationshipService();
+        rel.AdjustAffinity("p1", "a", 95);
+        Check(rel.TrySetTier("p1", "a", RelationTier.Dating), "A-6: date a");
+        Check(rel.TrySetTier("p1", "a", RelationTier.Married), "A-6: marry a");
+        rel.AdjustAffinity("p1", "b", 95);
+        Check(rel.TrySetTier("p1", "b", RelationTier.Dating), "A-6: date b");
+        Check(!rel.TrySetTier("p1", "b", RelationTier.Married), "A-6: reject second spouse");
+        rel.AdjustAffinity("p1", "a", -195); // affinity -> -100
+        var edges = rel.Capture();
+        Check(edges[0].tier == RelationTier.Stranger, "A-6: married demoted on -100 affinity");
+
+        // A-7: NPC eats from shared locker (starves if empty) + 1h stepping
+        var npcs = new NpcScheduleService();
+        var storage = new InventoryService();
+        npcs.Register(new NpcState("npc1", "민지", NpcRole.Farmer, hunger: 50f));
+        npcs.Tick(1f, 7f, storage, "CookedRice"); // empty locker -> no food recovery
+        Check(npcs.TryGet("npc1", out var hungry) && hungry.hunger < 50f, "A-7: NPC does not heal hunger without food");
+        storage.Add(Container.Locker, "CookedRice", 1);
+        npcs.Tick(1f, 7f, storage, "CookedRice"); // eats 1 from locker
+        Check(storage.Count(Container.Locker, "CookedRice") == 0, "A-7: NPC consumed locker food");
+        Check(npcs.TryGet("npc1", out var fed) && fed.hunger > hungry.hunger, "A-7: NPC recovered hunger with food");
+
+        // A-7: Exploration travelHours callback
+        var exp = new ExplorationService();
+        exp.RegisterRegion("market", 9f);
+        float elapsed = 0f;
+        Check(exp.TryTravel("market", inv, out float hrs, h => elapsed = h) && Math.Abs(elapsed - hrs) < 0.001f, "A-7: travel callback");
+
+        // A-7: Crisis Blackout links to RegionalGridService & does not auto-resolve with time
+        var crisis = new CrisisEventService();
+        var cg = new RegionalGridService();
+        cg.RegisterRegion("home202", gridPowerOn: true, gridWaterOn: true);
+        Check(crisis.Trigger(new ActiveCrisisEntry("blk_1", CrisisKind.Blackout, 2f, 2, false, "home202"), cg), "A-7: trigger blackout");
+        Check(!cg.HasPower("home202"), "A-7: blackout cuts grid power");
+        crisis.Tick(100f);
+        Check(crisis.ActiveCount == 1, "A-7: blackout does not auto-resolve with time");
+        Check(crisis.Resolve("blk_1", cg) && cg.HasPower("home202"), "A-7: explicit resolve restores power");
     }
 }

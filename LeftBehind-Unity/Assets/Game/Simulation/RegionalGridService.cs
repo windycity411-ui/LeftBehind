@@ -9,6 +9,7 @@ namespace LeftBehind.Simulation
         public string regionId;
         public bool gridPowerOn;
         public bool gridWaterOn;
+        public bool pumpPowerOn;
         public bool backupGeneratorOn;
         public float solarCapacityKw;
         public float batteryCapacityKwh;
@@ -23,11 +24,13 @@ namespace LeftBehind.Simulation
             float solarCapacityKw = 0f,
             float batteryCapacityKwh = 0f,
             float batteryChargeKwh = 0f,
-            float lastSolarOutputKw = 0f)
+            float lastSolarOutputKw = 0f,
+            bool pumpPowerOn = false)
         {
             this.regionId = regionId;
             this.gridPowerOn = gridPowerOn;
             this.gridWaterOn = gridWaterOn;
+            this.pumpPowerOn = pumpPowerOn;
             this.backupGeneratorOn = backupGeneratorOn;
             this.solarCapacityKw = solarCapacityKw;
             this.batteryCapacityKwh = batteryCapacityKwh;
@@ -88,11 +91,22 @@ namespace LeftBehind.Simulation
                    r.batteryChargeKwh > 0.01f;
         }
 
+        // P7 Rule (independent recovery): water does NOT automatically turn on with electricity.
+        // Only gridWaterOn or an explicit pumpPowerOn supply restores water.
         public bool HasWater(string regionId)
         {
             if (!TryGetRegion(regionId, out var r))
                 return false;
-            return r.gridWaterOn || HasPower(regionId);
+            return r.gridWaterOn || r.pumpPowerOn;
+        }
+
+        public bool SetPumpPower(string regionId, bool on)
+        {
+            if (!TryGetRegion(regionId, out var r))
+                return false;
+            r.pumpPowerOn = on;
+            _regions[regionId] = r;
+            return true;
         }
 
         public string GetPowerSourceLabel(string regionId)

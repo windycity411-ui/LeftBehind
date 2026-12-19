@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LeftBehind.Core;
 
 namespace LeftBehind.Simulation
 {
@@ -63,23 +64,38 @@ namespace LeftBehind.Simulation
             return true;
         }
 
-        public void Tick(float gameHours, float currentHour)
+        public void Tick(float gameHours, float currentHour, IInventory sharedStorage = null, string foodItemId = "CookedRice")
         {
             if (gameHours <= 0f) return;
+
+            // Step in at most 1-hour slices so long time skips honor hourly schedules.
+            float remaining = gameHours;
+            float hour = currentHour;
             var keys = new List<string>(_npcs.Keys);
-            for (int i = 0; i < keys.Count; ++i)
+            while (remaining > 0f)
             {
-                var n = _npcs[keys[i]];
-                if (!n.alive) continue;
-                n.activity = GetScheduledActivity(n.role, currentHour);
-                n.hunger = Clamp0100(n.hunger - 2.5f * gameHours);
-                n.energy = n.activity == NpcActivity.Sleep
-                    ? Clamp0100(n.energy + 12f * gameHours)
-                    : Clamp0100(n.energy - 2.0f * gameHours);
-                if (n.activity == NpcActivity.Eat) n.hunger = Clamp0100(n.hunger + 10f * gameHours);
-                if (n.hunger <= 0f) n.health = Clamp0100(n.health - 2f * gameHours);
-                if (n.health <= 0f) n.alive = false;
-                _npcs[keys[i]] = n;
+                float step = remaining > 1f ? 1f : remaining;
+                for (int i = 0; i < keys.Count; ++i)
+                {
+                    var n = _npcs[keys[i]];
+                    if (!n.alive) continue;
+                    n.activity = GetScheduledActivity(n.role, hour);
+                    n.hunger = Clamp0100(n.hunger - 2.5f * step);
+                    n.energy = n.activity == NpcActivity.Sleep
+                        ? Clamp0100(n.energy + 12f * step)
+                        : Clamp0100(n.energy - 2.0f * step);
+                    if (n.activity == NpcActivity.Eat && sharedStorage != null &&
+                        !string.IsNullOrEmpty(foodItemId) &&
+                        sharedStorage.TryRemove(Container.Locker, foodItemId, 1))
+                    {
+                        n.hunger = Clamp0100(n.hunger + 35f);
+                    }
+                    if (n.hunger <= 0f) n.health = Clamp0100(n.health - 2f * step);
+                    if (n.health <= 0f) n.alive = false;
+                    _npcs[keys[i]] = n;
+                }
+                hour = (hour + step) % 24f;
+                remaining -= step;
             }
         }
 

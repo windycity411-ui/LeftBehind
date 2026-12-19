@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LeftBehind.Core;
 
 namespace LeftBehind.Simulation
 {
@@ -35,12 +36,14 @@ namespace LeftBehind.Simulation
         }
     }
 
+    // Note: Aging and retirement thresholds are unified under P6 calendar rules (CalendarRules.DaysPerYear = 120).
+    // P17 owns chronicle milestones and Hall of Fame records.
     public sealed class LegacyChronicleService
     {
-        public const int DaysPerYear = 60; // 4 seasons * 15 days
+        public static int DaysPerYear => CalendarRules.DaysPerYear;
         public const int RetirementAge = 65;
 
-        public int StartingAge { get; set; } = 28;
+        public int StartingAge { get; set; } = 22;
         public bool IsRetired { get; private set; }
         public int LegacyPoints { get; private set; }
 

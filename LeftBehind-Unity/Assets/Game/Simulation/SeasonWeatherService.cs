@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LeftBehind.Core;
 
 namespace LeftBehind.Simulation
 {
@@ -22,14 +23,13 @@ namespace LeftBehind.Simulation
 
     public sealed class SeasonWeatherService
     {
-        public const int DaysPerSeason = 15;
+        public static int DaysPerSeason => CalendarRules.DaysPerSeason;
         private readonly Dictionary<string, FoodFreshnessEntry> _food =
             new Dictionary<string, FoodFreshnessEntry>(StringComparer.Ordinal);
 
         public static SeasonKind GetSeason(int day)
         {
-            int d = day < 1 ? 0 : (day - 1);
-            return (SeasonKind)((d / DaysPerSeason) % 4);
+            return (SeasonKind)CalendarRules.GetSeason(day);
         }
 
         public static float GetAmbientTempOffset(SeasonKind season)

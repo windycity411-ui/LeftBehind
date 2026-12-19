@@ -51,7 +51,7 @@ namespace LeftBehind.Simulation
             _regions[regionId] = new RegionDiscoveryEntry(regionId, discovered, distanceKm);
         }
 
-        public bool TryTravel(string regionId, IInventory inventory, out float travelHours)
+        public bool TryTravel(string regionId, IInventory inventory, out float travelHours, Action<float> onElapsedHours = null)
         {
             travelHours = 0f;
             if (inventory == null || regionId == null || !_regions.TryGetValue(regionId, out var r))
@@ -64,6 +64,7 @@ namespace LeftBehind.Simulation
             travelHours = r.distanceKm / speedKmh;
             r.discovered = true;
             _regions[regionId] = r;
+            onElapsedHours?.Invoke(travelHours);
             return true;
         }
 

@@ -63,8 +63,13 @@ namespace LeftBehind.Simulation
             if (inventory == null || string.IsNullOrWhiteSpace(stableId) || !_placed.TryGetValue(stableId, out var entry))
                 return false;
             int refund = Math.Max(1, GetBuildCostPlanks(entry.kind) / 2);
+            InventoryState before = inventory.Capture();
             if (inventory.Add(Container.Bag, PlankItemId, refund) != refund)
+            {
+                // Atomic rollback prevents partial plank duplication when bag is nearly full.
+                inventory.TryRestore(before);
                 return false;
+            }
             _placed.Remove(stableId);
             refundedPlanks = refund;
             return true;

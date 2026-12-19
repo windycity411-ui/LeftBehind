@@ -146,7 +146,7 @@ namespace LeftBehind.Runtime
             for (int i = 0; i < _plots.Count; ++i)
                 _plots[i].Tick(gameHours, isRain, isCold);
 
-            Regions.Tick(gameHours, Clock.IsNight, Clock.Weather, id => BaseResources.HasAnyPower);
+            Regions.Tick(gameHours, Clock.IsNight, Clock.Weather, id => BaseResources.IsRegionGeneratorRepaired(id));
         }
 
         private void Update()

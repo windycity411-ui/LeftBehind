@@ -9,11 +9,13 @@ namespace LeftBehind.Simulation
     public struct GeneratorState
     {
         public string id;
+        public string regionId;
         public bool repaired;
 
-        public GeneratorState(string id, bool repaired)
+        public GeneratorState(string id, bool repaired, string regionId = "")
         {
             this.id = id;
+            this.regionId = regionId ?? string.Empty;
             this.repaired = repaired;
         }
     }
@@ -40,6 +42,7 @@ namespace LeftBehind.Simulation
         public const int GeneratorFuelCost = 1;
 
         private readonly Dictionary<string, bool> _generators = new Dictionary<string, bool>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _generatorRegions = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _indoorStock = new Dictionary<string, int>(StringComparer.Ordinal);
 
         // Matches LBFirstDay::RestoreStock.
@@ -51,12 +54,30 @@ namespace LeftBehind.Simulation
             return saved.Value > initial ? initial : saved.Value;
         }
 
-        public void RegisterGenerator(string id, bool repaired = false)
+        public void RegisterGenerator(string id, bool repaired = false, string regionId = "")
         {
             if (string.IsNullOrEmpty(id))
                 return;
             if (!_generators.ContainsKey(id))
                 _generators[id] = repaired;
+            if (!string.IsNullOrEmpty(regionId))
+                _generatorRegions[id] = regionId;
+        }
+
+        public bool IsRegionGeneratorRepaired(string regionId)
+        {
+            if (string.IsNullOrEmpty(regionId))
+                return false;
+            foreach (var pair in _generators)
+            {
+                if (pair.Value &&
+                    _generatorRegions.TryGetValue(pair.Key, out string genRegion) &&
+                    string.Equals(genRegion, regionId, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public bool IsGeneratorRepaired(string id)
@@ -132,19 +153,27 @@ namespace LeftBehind.Simulation
             var result = new GeneratorState[_generators.Count];
             int i = 0;
             foreach (var pair in _generators)
-                result[i++] = new GeneratorState(pair.Key, pair.Value);
+            {
+                _generatorRegions.TryGetValue(pair.Key, out string rId);
+                result[i++] = new GeneratorState(pair.Key, pair.Value, rId);
+            }
             return result;
         }
 
         public void RestoreGenerators(GeneratorState[] states)
         {
             _generators.Clear();
+            _generatorRegions.Clear();
             if (states == null)
                 return;
             for (int i = 0; i < states.Length; ++i)
             {
                 if (!string.IsNullOrEmpty(states[i].id))
+                {
                     _generators[states[i].id] = states[i].repaired;
+                    if (!string.IsNullOrEmpty(states[i].regionId))
+                        _generatorRegions[states[i].id] = states[i].regionId;
+                }
             }
         }
 
