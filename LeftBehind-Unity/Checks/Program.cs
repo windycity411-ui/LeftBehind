@@ -41,3 +41,4 @@ foreach (var item in new[] { default(ItemStack), new ItemStack("unknown", 1),
 state.locker = null;
 Check(!ItemRules.Valid(state) && !ItemRules.Valid(null), "missing data");
 Console.WriteLine("PASS U0: 19 stack limits, capacities, invalid rows, DTO JSON round trip");
+U1InventoryTests.Run();
