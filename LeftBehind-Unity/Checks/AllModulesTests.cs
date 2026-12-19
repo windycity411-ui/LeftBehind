@@ -24,7 +24,8 @@ internal static class AllModulesTests
     {
         TestSkillsSurvivalFarmingCrafting();
         TestSimulationPlayerWorldSaveUI();
-        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI");
+        TestUeSaveImporter();
+        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport");
     }
 
     private static void TestSkillsSurvivalFarmingCrafting()
@@ -150,5 +151,36 @@ internal static class AllModulesTests
             if (Directory.Exists(tempDir))
                 Directory.Delete(tempDir, true);
         }
+    }
+
+    private static void TestUeSaveImporter()
+    {
+        var dto = new UeSaveExportDto
+        {
+            Version = 2,
+            MapName = "LB_Bongdam_Blockout",
+            HomeWay = 2,
+            Day = 3,
+            Hour = 14.5f,
+            Weather = 3,
+            Hunger = 120f, // should clamp to 100
+            Energy = -5f,  // should clamp to 0
+            Warmth = 55f,
+            Inventory = new[] { new ItemStack("Rice", 5) },
+            HomeLocker = new[] { new ItemStack("ScrapWood", 10) },
+            CropPlots = new[] { new CropPlotState("plot-1", true, false, 1.5f, -0.2f) },
+            IndoorRemaining = new[] { new IndoorStockEntry("supply-1", -3) },
+            Flags = new[] { "Visited.Home", "" }
+        };
+
+        Check(UeSaveImporter.TryConvert(dto, out var v2, out var err) && err == null, "valid UE save converts");
+        Check(SaveStorageService.Validate(v2), "converted SaveGameV2 valid");
+        Check(v2.survival.hunger == 100f && v2.survival.energy == 0f && v2.survival.warmth == 55f, "survival clamped");
+        Check(v2.cropPlots[0].growth == 1f && v2.cropPlots[0].moisture == 0f, "crop clamped");
+        Check(v2.indoorStock[0].remaining == 0, "indoor stock clamped");
+        Check(v2.clock.flags.Length == 1 && v2.clock.flags[0] == "Visited.Home", "empty flags stripped");
+
+        var bad = new UeSaveExportDto { Inventory = new[] { new ItemStack("NotARealItem", 1) } };
+        Check(!UeSaveImporter.TryConvert(bad, out _, out _), "unknown item rejected");
     }
 }
