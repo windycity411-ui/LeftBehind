@@ -6,6 +6,15 @@ namespace LeftBehind.Runtime
     {
         public string itemId = "ScrapWood";
         public int count = 2;
+        private int? _placedCount;
+
+        // Scene builders assign count after AddComponent, so capture before the first mutation.
+        internal void RestoreCount(int? remaining)
+        {
+            _placedCount ??= count;
+            count = remaining ?? _placedCount.Value;
+            gameObject.SetActive(count > 0);
+        }
 
         public override string InteractionPrompt => $"E {itemId} x{count} 줍기";
 
@@ -14,6 +23,7 @@ namespace LeftBehind.Runtime
             if (session == null || session.Interaction.IsConsumed(TargetId))
                 return false;
 
+            _placedCount ??= count;
             int added = session.Inventory.Add(Container.Bag, itemId, count);
             if (added <= 0)
             {

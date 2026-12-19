@@ -17,6 +17,25 @@ public static class VerifyDex4Fixes
         if (!ok) throw new Exception("Dex4 Fix Verify failed: " + msg);
     }
 
+    // Run Checks/MakeImportFixtures.ps1 first in a disposable project copy.
+    public static void RunWithImports()
+    {
+        Run();
+        for (int n = 0; n <= 2; n++)
+        {
+            var path = Path.Combine(Application.dataPath, "..", "ImportChecks",
+                $"LeftBehind_Unity_Map_case{n}.json");
+            var data = JsonUtility.FromJson<SaveGameV2>(File.ReadAllText(path));
+            Check(data.skills.Length == n && data.cropPlots.Length == n && data.indoorStock.Length == n,
+                $"import array lengths {n}");
+            for (int i = 0; i < n; i++)
+                Check(data.skills[i].skillId == (i == 0 ? "Farming" : "Welding") &&
+                    data.cropPlots[i].stableId == $"plot{i}" && data.indoorStock[i].supplyId == $"room{i}" &&
+                    data.indoorStock[i].remaining == i + 1, $"import row {n}/{i}");
+        }
+        Debug.Log("IMPORT ARRAYS PASS");
+    }
+
     public static void Run()
     {
         string saveDir = Path.Combine(Path.GetTempPath(), "lb_dex4_" + Guid.NewGuid().ToString("N"));
@@ -38,6 +57,14 @@ public static class VerifyDex4Fixes
             session.Inventory.Add(Container.Bag, "ScrapWood", 19); // 1 room left in stack
             session.Inventory.Add(Container.Bag, "HexWrenchSet", 11); // fill remaining 11 slots
             woodPickup.count = 4;
+            Check(session.SaveGame(), "before pickup");
+            Check(woodPickup.TryInteract("player") && woodPickup.count == 3, "partial pickup");
+            Check(session.LoadGame(out _) && woodPickup.count == 4 && woodPickup.gameObject.activeSelf,
+                "same-scene rewind partial pickup");
+            Check(session.Inventory.TryRemove(Container.Bag, "HexWrenchSet", 1), "make room");
+            Check(woodPickup.TryInteract("player") && !woodPickup.gameObject.activeSelf, "full pickup");
+            Check(session.LoadGame(out _) && woodPickup.count == 4 && woodPickup.gameObject.activeSelf &&
+                session.Inventory.Count(Container.Bag, "ScrapWood") == 19, "same-scene rewind full pickup");
             Check(woodPickup.TryInteract("player"), "partial pickup succeeds");
             Check(woodPickup.count == 3, "3 wood remain after picking up 1");
             Check(!session.Interaction.IsConsumed(woodPickup.TargetId), "not marked consumed");
@@ -77,7 +104,8 @@ public static class VerifyDex4Fixes
             s3.mapName = "AtomicSlot";
             s3.overrideSaveDirectory = saveDir;
             s3.EnsureInitialized();
-            s3.RegisterPlot(new CropPlotService("real_plot"));
+            var real = new CropPlotService("real_plot");
+            s3.RegisterPlot(real);
             s3.Inventory.Add(Container.Bag, "Rice", 2);
             s3.Skills.LearnFromRelic("Farming", "농사", 2);
 
@@ -97,6 +125,16 @@ public static class VerifyDex4Fixes
             Check(s3.Inventory.Count(Container.Bag, "Rice") == 2 && s3.Skills.GetStage("Farming") == SkillStage.Studied,
                 "existing inventory and skills untouched on invalid skill reject");
 
+            var older = s3.CaptureState();
+            var planted = new CropPlotState("real_plot", true, true, 0.5f, 0.8f);
+            real.Restore(planted);
+            older.cropPlots = new[] { planted, new CropPlotState("real_plot") };
+            Check(!s3.ApplyValidatedState(older) && real.State.planted, "reject duplicate plot before mutation");
+            older.cropPlots = Array.Empty<CropPlotState>();
+            Check(s3.ApplyValidatedState(older) && !real.State.planted && real.State.growth == 0f &&
+                real.State.moisture == 0f && real.State.stableId == "real_plot", "absent plot reset");
+            s3.RegisterPlot(new CropPlotService("real_plot"));
+            Check(!s3.SaveGame(), "duplicate scene plot blocks write");
             UnityEngine.Object.DestroyImmediate(s3Go);
             Debug.Log("DEX4 FIXES PASS " + Application.unityVersion);
         }

@@ -205,6 +205,8 @@ namespace LeftBehind.Runtime
         {
             EnsureInitialized();
             SaveGameV2 data = CaptureState();
+            if (!ValidateRestoreData(data, out _))
+                return false;
             string json = JsonUtility.ToJson(data, true);
             return SaveStorage.TryWriteAtomic(mapName, json, IsValidSaveJson);
         }
@@ -235,23 +237,24 @@ namespace LeftBehind.Runtime
                 error = "Invalid skill snapshot.";
                 return false;
             }
+            var available = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var plot in _plots)
+            {
+                string id = plot.State.stableId;
+                if (string.IsNullOrWhiteSpace(id) || !available.Add(id))
+                {
+                    error = $"Invalid or duplicate scene plot ID: {id}";
+                    return false;
+                }
+            }
             if (data.cropPlots != null)
             {
                 for (int i = 0; i < data.cropPlots.Length; ++i)
                 {
                     string savedId = data.cropPlots[i].stableId;
-                    bool matched = false;
-                    for (int j = 0; j < _plots.Count; ++j)
+                    if (!available.Remove(savedId))
                     {
-                        if (string.Equals(_plots[j].State.stableId, savedId, StringComparison.Ordinal))
-                        {
-                            matched = true;
-                            break;
-                        }
-                    }
-                    if (!matched)
-                    {
-                        error = $"Unmatched crop plot ID in save: {savedId ?? "<null>"}";
+                        error = $"Unmatched or duplicate crop plot ID in save: {savedId ?? "<null>"}";
                         return false;
                     }
                 }
@@ -321,20 +324,14 @@ namespace LeftBehind.Runtime
             Interaction.RestoreConsumed(data.consumedActors);
             SyncPickupVisuals();
 
-            if (data.cropPlots != null)
+            // Plots added after the snapshot must not inherit the current session's crops.
+            var savedPlots = new Dictionary<string, CropPlotState>(StringComparer.Ordinal);
+            foreach (var saved in data.cropPlots ?? Array.Empty<CropPlotState>())
+                savedPlots.Add(saved.stableId, saved);
+            foreach (var plot in _plots)
             {
-                for (int i = 0; i < data.cropPlots.Length; ++i)
-                {
-                    CropPlotState saved = data.cropPlots[i];
-                    for (int j = 0; j < _plots.Count; ++j)
-                    {
-                        if (string.Equals(_plots[j].State.stableId, saved.stableId, StringComparison.Ordinal))
-                        {
-                            _plots[j].Restore(saved);
-                            break;
-                        }
-                    }
-                }
+                string id = plot.State.stableId;
+                plot.Restore(savedPlots.TryGetValue(id, out var saved) ? saved : new CropPlotState(id));
             }
             LastLoadError = string.Empty;
             return true;
@@ -361,20 +358,8 @@ namespace LeftBehind.Runtime
                 if (p == null || p.session != this)
                     continue;
 
-                if (Interaction.IsConsumed(p.TargetId))
-                {
-                    p.count = 0;
-                    p.gameObject.SetActive(false);
-                }
-                else if (_pickupRemaining.TryGetValue(p.TargetId, out int rem))
-                {
-                    p.count = rem;
-                    p.gameObject.SetActive(rem > 0);
-                }
-                else
-                {
-                    p.gameObject.SetActive(true);
-                }
+                p.RestoreCount(Interaction.IsConsumed(p.TargetId) ? 0 :
+                    _pickupRemaining.TryGetValue(p.TargetId, out int rem) ? rem : (int?)null);
             }
         }
 

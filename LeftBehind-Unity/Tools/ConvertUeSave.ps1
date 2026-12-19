@@ -107,10 +107,10 @@ try {
             bag    = $bag
             locker = $locker
         }
-        skills          = if ($src.Skills) { @($src.Skills) } else { @() }
-        cropPlots       = if ($src.CropPlots) { @($src.CropPlots) } else { @() }
+        skills          = @(if ($null -ne $src.Skills) { $src.Skills })
+        cropPlots       = @(if ($null -ne $src.CropPlots) { $src.CropPlots })
         generators      = @()
-        indoorStock     = if ($src.IndoorRemaining) { @($src.IndoorRemaining) } else { @() }
+        indoorStock     = @(if ($null -ne $src.IndoorRemaining) { $src.IndoorRemaining })
         pickupRemaining = @()
         builtStructures = @()
         consumedActors  = @($src.ConsumedActors | Where-Object { -not [string]::IsNullOrEmpty($_) })
