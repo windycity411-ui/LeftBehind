@@ -1,0 +1,135 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using LeftBehind.Core;
+using LeftBehind.Crafting;
+using LeftBehind.Farming;
+using LeftBehind.Inventory;
+using LeftBehind.Player;
+using LeftBehind.Save;
+using LeftBehind.Simulation;
+using LeftBehind.Skills;
+using LeftBehind.Survival;
+using LeftBehind.UI;
+using LeftBehind.World;
+
+internal static class AllModulesTests
+{
+    private static void Check(bool ok, string name)
+    {
+        if (!ok) throw new Exception("AllModules test failed: " + name);
+    }
+
+    public static void Run()
+    {
+        TestSkillsSurvivalFarmingCrafting();
+        TestSimulationPlayerWorldSaveUI();
+        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI");
+    }
+
+    private static void TestSkillsSurvivalFarmingCrafting()
+    {
+        var inv = new InventoryService();
+        // Deterministic RNG returning 0.1 (always succeeds & returns seed).
+        var skills = new SkillService(() => 0.1f);
+        Check(skills.GetStage("Farming") == SkillStage.Unknown, "initial unknown skill");
+        skills.LearnFromRelic("Farming", "농사", 2);
+        skills.LearnFromRelic("Welding", "용접", 2);
+        skills.LearnFromRelic("Cooking", "요리", 2);
+        Check(skills.GetStage("Farming") == SkillStage.Studied, "studied after relic");
+
+        // Survival: EatBestFood + Sleep + Penalty.
+        var survival = new SurvivalService();
+        survival.Tick(10f, WeatherKind.Cold, true, false, false, true, false);
+        Check(survival.GetDifficultyPenalty() > 0 || survival.Hunger < 85f, "survival ticks down");
+        inv.Add(Container.Bag, "CookedRice", 1);
+        inv.Add(Container.Bag, "Vegetables", 1);
+        Check(survival.EatBestFood(inv, out string eaten) && eaten == "CookedRice", "eats best food");
+        survival.Sleep(4f);
+        Check(survival.Energy == 100f, "sleep restores energy");
+
+        // Farming: Plant -> Water -> Tick -> Harvest (veg 9 + seed returned).
+        var plot = new CropPlotService("plot-1", () => 0.1f);
+        inv.Add(Container.Bag, "VegetableSeeds", 1);
+        Check(plot.Plant(inv, skills, false), "plant veg");
+        Check(CropPlotService.RefillFarmWater(inv) == 3, "refill farm water to 3");
+        Check(plot.Water(inv), "water plot");
+        plot.Tick(24f, true, false);
+        Check(plot.State.growth == 1f, "veg fully grown in 24h");
+        Check(plot.Harvest(inv, skills, out string prod, out int qty, out bool seedBack), "harvest veg");
+        Check(prod == "Vegetables" && qty == 9 && seedBack, "veg yield 9 + seed returned");
+
+        // Crafting: Workbench CraftPlank + Kitchen NoodleSoup.
+        var craft = new CraftingService();
+        inv.Add(Container.Bag, "ScrapWood", 2);
+        Check(craft.TryCraft("CraftPlank", inv, skills, SkillStage.Studied, out bool cOk, out string cOut, out int cQty), "craft plank");
+        Check(cOk && cOut == "WoodPlank" && cQty == 2, "craft plank output 2");
+        inv.Add(Container.Bag, "InstantNoodles", 1);
+        Check(craft.TryCook("NoodleSoup", inv, skills, out bool kOk, out string kOut, out int kQty), "cook noodle soup");
+        Check(kOk && kOut == "NoodleSoup" && kQty == 1, "cook noodle soup output 1");
+    }
+
+    private static void TestSimulationPlayerWorldSaveUI()
+    {
+        var inv = new InventoryService();
+        var skills = new SkillService(() => 0.1f);
+        skills.LearnFromRelic("Electrical", "전기", 2);
+        inv.Add(Container.Bag, "Screwdriver", 1);
+        inv.Add(Container.Bag, "Gasoline", 1);
+
+        // WorldClock & BaseResourceService
+        var clock = new WorldClockService();
+        clock.AdvanceHours(12f); // 8 -> 20 (night)
+        Check(clock.IsNight, "20:00 is night");
+        Check(WorldClockService.UntilMorning(20f) == 11f, "until morning from 20");
+        clock.AddFlag("Visited.Home");
+        Check(clock.HasFlag("Visited.Home"), "flag added");
+
+        var baseRes = new BaseResourceService();
+        baseRes.RegisterGenerator("gen-main");
+        Check(!baseRes.HasAnyPower, "no power initially");
+        Check(baseRes.TryRepairGenerator("gen-main", inv, skills, out bool repOk) && repOk && baseRes.HasAnyPower, "generator repaired");
+        baseRes.SetIndoorStock("locker-a", 5, 99);
+        Check(baseRes.GetIndoorStock("locker-a") == 5, "RestoreStock clamps to initial");
+
+        // Player & World
+        var player = new PlayerStateService();
+        player.MoveLocal(1f, 0f, 1f, false);
+        Check(player.IsMoving, "player moved");
+
+        var map = new WorldMapService();
+        map.Zones.Add(new ZoneDef("home202", "202동", true, new Vec3(-10, -5, -10), new Vec3(10, 5, 10)));
+        Check(map.IsSheltered(player.Position), "inside sheltered zone");
+
+        // HUD & Minimap
+        var hud = new HudViewModel().Build(clock, new SurvivalService(), map, player.Position, "E 열기");
+        Check(hud.ZoneText == "202동" && hud.IsNight, "hud snapshot built");
+        var mm = new MapViewModel();
+        var pt = mm.Project(new Vec3(0, 0, 0), new Vec3(60, 0, 60), "Target");
+        Check(pt.X >= 0.99f && pt.Y >= 0.99f, "minimap projection clamped");
+
+        // SaveStorageService atomic write + read + backup fallback
+        string tempDir = Path.Combine(Path.GetTempPath(), "lb_unity_save_test_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var storage = new SaveStorageService(tempDir);
+            var save = new SaveGameV2 { mapName = "LB_Bongdam_Blockout", inventory = inv.Capture() };
+            var opts = new JsonSerializerOptions { IncludeFields = true };
+            string json = JsonSerializer.Serialize(save, opts);
+            Check(storage.TryWriteAtomic(save.mapName, json), "atomic save write 1");
+            Check(storage.TryWriteAtomic(save.mapName, json), "atomic save write 2 creates backup");
+            Check(storage.TryRead(save.mapName, out string readJson, out bool usedBackup) && !usedBackup, "read primary");
+            var loaded = JsonSerializer.Deserialize<SaveGameV2>(readJson, opts);
+            Check(SaveStorageService.Validate(loaded), "SaveGameV2 validates");
+
+            // Corrupt primary -> verify backup fallback
+            File.WriteAllText(storage.GetSlotPath(save.mapName), "   ");
+            Check(storage.TryRead(save.mapName, out _, out bool fallbackUsed) && fallbackUsed, "fallback to backup");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, true);
+        }
+    }
+}

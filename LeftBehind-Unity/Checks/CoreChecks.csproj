@@ -8,10 +8,11 @@
   <ItemGroup>
     <Compile Remove="VerifyU0.cs"/>
     <Compile Remove="VerifyU1.cs"/>
-    <Compile Include="../Assets/Game/Core/**/*.cs"/>
-    <Compile Include="../Assets/Game/Inventory/**/*.cs"/>
+    <Compile Remove="VerifyAll.cs"/>
+    <Compile Include="../Assets/Game/**/*.cs"/>
     <Compile Remove="Program.cs" Condition="'$(TargetFramework)'=='netstandard2.1'"/>
     <Compile Remove="U1InventoryTests.cs" Condition="'$(TargetFramework)'=='netstandard2.1'"/>
+    <Compile Remove="AllModulesTests.cs" Condition="'$(TargetFramework)'=='netstandard2.1'"/>
     <None Include="../Assets/Game/Core/DT_Items.csv" CopyToOutputDirectory="PreserveNewest" Link="DT_Items.csv"/>
   </ItemGroup>
 </Project>
