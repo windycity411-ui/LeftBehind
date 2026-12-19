@@ -1,4 +1,4 @@
-using LeftBehind.Runtime;
+using LeftBehind.Core;
 
 namespace LeftBehind.Runtime
 {
@@ -10,8 +10,8 @@ namespace LeftBehind.Runtime
 
         public override string InteractionPrompt =>
             session != null && session.Regions.TryGetRegion(regionId, out var r) && r.gridPowerOn
-                ? $"{regionId} 한전 전력 정상"
-                : $"E {regionId} 배전반 전력 복구";
+                ? $"{ItemDisplayNames.GetRegion(regionId)} 한전 전력 정상"
+                : $"E {ItemDisplayNames.GetRegion(regionId)} 배전반 전력 복구";
 
         public override bool TryInteract(string actorId)
         {
@@ -19,7 +19,8 @@ namespace LeftBehind.Runtime
                 return false;
 
             bool ok = session.RestoreRegionGridPower(regionId);
-            session.LastMessage = ok ? $"{regionId} 한전 전력 복구 완료" : $"{regionId} 배전반 조작 실패";
+            string rName = ItemDisplayNames.GetRegion(regionId);
+            session.LastMessage = ok ? $"{rName} 한전 전력 복구 완료" : $"{rName} 배전반 조작 실패";
             return ok;
         }
     }

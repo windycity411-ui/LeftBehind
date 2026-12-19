@@ -360,7 +360,7 @@ namespace LeftBehind.Runtime
             if (Input.GetKeyDown(KeyCode.F))
             {
                 if (Survival.EatBestFood(Inventory, out string eaten))
-                    LastMessage = eaten + " 식사 완료";
+                    LastMessage = ItemDisplayNames.Get(eaten) + " 식사 완료";
                 else
                     LastMessage = "먹을 음식이 없거나 배부릅니다.";
             }

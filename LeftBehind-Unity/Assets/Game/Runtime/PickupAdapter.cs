@@ -16,7 +16,7 @@ namespace LeftBehind.Runtime
             gameObject.SetActive(count > 0);
         }
 
-        public override string InteractionPrompt => $"E {itemId} x{count} 줍기";
+        public override string InteractionPrompt => $"E {ItemDisplayNames.Get(itemId)} x{count} 줍기";
 
         public override bool TryInteract(string actorId)
         {
@@ -42,7 +42,7 @@ namespace LeftBehind.Runtime
                 count -= added;
                 session.SetPickupRemaining(TargetId, count);
             }
-            session.LastMessage = $"{itemId} x{added} 획득";
+            session.LastMessage = $"{ItemDisplayNames.Get(itemId)} x{added} 획득";
             return true;
         }
     }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using LeftBehind.Core;
 using LeftBehind.Farming;
 
 namespace LeftBehind.Runtime
@@ -53,7 +54,7 @@ namespace LeftBehind.Runtime
             if (Plot.State.growth >= 1f)
             {
                 bool ok = Plot.Harvest(session.Inventory, session.Skills, out string prod, out int qty, out bool seedBack);
-                session.LastMessage = ok ? $"{prod} {qty}개 수확" + (seedBack ? " · 씨앗 회수" : "") : "수확 실패(공간 부족 확인)";
+                session.LastMessage = ok ? $"{ItemDisplayNames.Get(prod)} {qty}개 수확" + (seedBack ? " · 씨앗 회수" : "") : "수확 실패(공간 부족 확인)";
                 return ok;
             }
 

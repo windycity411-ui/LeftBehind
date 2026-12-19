@@ -35,7 +35,7 @@ namespace LeftBehind.Runtime
             string fridgeText = session.Regions.HasPower(regionId) ? "냉장 ON" : "상온";
             GUI.Label(new Rect(22, 34, 340, 20), $"{year}년차 {seasonLabel} {seasonDay}일 · {hud.TimeText} · {hud.WeatherText}");
             GUI.Label(new Rect(22, 54, 340, 20), $"{hud.ZoneText} · 포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth}");
-            GUI.Label(new Rect(22, 74, 340, 20), $"{session.WorldMap.CurrentHomeWay} · {powerText} · {waterText} · {fridgeText}");
+            GUI.Label(new Rect(22, 74, 340, 20), $"{FormatHomeWay(session.WorldMap.CurrentHomeWay)} · {powerText} · {waterText} · {fridgeText}");
             GUI.Label(new Rect(22, 92, 340, 20), $"거점 Lv.{session.Building.BaseExpansionLevel} · NPC {session.Npcs.Capture().Length} · 위기 {session.Crises.ActiveCount} · 유산 {session.Chronicle.LegacyPoints}");
             GUI.Label(new Rect(22, 110, 340, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);
 
@@ -121,15 +121,25 @@ namespace LeftBehind.Runtime
 
         private static string GetKoreanLabel(InteractableAdapterBase item)
         {
-            if (item is PickupAdapter p) return $"{p.itemId} x{p.count}";
+            if (item is PickupAdapter p) return $"{ItemDisplayNames.Get(p.itemId)} x{p.count}";
             if (item is LockerAdapter) return "거점 창고";
             if (item is CropPlotAdapter) return "텃밭";
             if (item is WorkbenchAdapter) return "작업대";
             if (item is CooktopAdapter) return "조리대";
-            if (item is GeneratorAdapter g) return $"발전기 ({g.regionId})";
-            if (item is PowerSwitchAdapter sw) return $"배전반 ({sw.regionId})";
+            if (item is GeneratorAdapter g) return $"발전기 ({ItemDisplayNames.GetRegion(g.regionId)})";
+            if (item is PowerSwitchAdapter sw) return $"배전반 ({ItemDisplayNames.GetRegion(sw.regionId)})";
             if (item is DoorPortalAdapter d) return d.label;
             return item.TargetId;
+        }
+
+        private static string FormatHomeWay(LeftBehind.World.HomeEntrance way)
+        {
+            switch (way)
+            {
+                case LeftBehind.World.HomeEntrance.Lobby: return "거점 로비";
+                case LeftBehind.World.HomeEntrance.Home202: return "202호";
+                default: return "야외";
+            }
         }
 
         private void DrawInventoryPanel()
@@ -146,7 +156,7 @@ namespace LeftBehind.Runtime
             for (int i = 0; i < state.bag.Length; ++i)
             {
                 ItemStack row = state.bag[i];
-                GUI.Label(new Rect(22, y, 130, 20), $"{row.itemId} x{row.count}");
+                GUI.Label(new Rect(22, y, 130, 20), $"{ItemDisplayNames.Get(row.itemId)} x{row.count}");
                 if (GUI.Button(new Rect(154, y, 42, 20), "1→"))
                     session.Inventory.TryTransfer(Container.Bag, i, row, TransferMode.Single);
                 if (GUI.Button(new Rect(198, y, 42, 20), "전→"))
@@ -158,7 +168,7 @@ namespace LeftBehind.Runtime
             for (int i = 0; i < state.locker.Length; ++i)
             {
                 ItemStack row = state.locker[i];
-                GUI.Label(new Rect(252, ly, 100, 20), $"{row.itemId} x{row.count}");
+                GUI.Label(new Rect(252, ly, 100, 20), $"{ItemDisplayNames.Get(row.itemId)} x{row.count}");
                 if (GUI.Button(new Rect(352, ly, 36, 20), "←1"))
                     session.Inventory.TryTransfer(Container.Locker, i, row, TransferMode.Single);
                 if (GUI.Button(new Rect(390, ly, 36, 20), "←전"))
@@ -180,7 +190,7 @@ namespace LeftBehind.Runtime
             {
                 if (!recipe.IsWorkbenchCraft)
                     continue;
-                if (GUI.Button(new Rect(458, y, 240, 24), $"{recipe.DisplayName} ({recipe.Id})"))
+                if (GUI.Button(new Rect(458, y, 240, 24), recipe.DisplayName))
                 {
                     session.Crafting.TryCraft(recipe.Id, session.Inventory, session.Skills, SkillStage.Studied, out bool ok, out _, out _);
                     session.LastMessage = ok ? $"{recipe.DisplayName} 제작 완료" : $"{recipe.DisplayName} 재료 부족/실패";
@@ -202,7 +212,7 @@ namespace LeftBehind.Runtime
             {
                 if (!recipe.IsCooking)
                     continue;
-                if (GUI.Button(new Rect(458, y, 240, 24), $"{recipe.DisplayName} ({recipe.Id})"))
+                if (GUI.Button(new Rect(458, y, 240, 24), recipe.DisplayName))
                 {
                     session.Crafting.TryCook(recipe.Id, session.Inventory, session.Skills, out bool ok, out _, out _);
                     session.LastMessage = ok ? $"{recipe.DisplayName} 요리 완료" : $"{recipe.DisplayName} 재료 부족/실패";
