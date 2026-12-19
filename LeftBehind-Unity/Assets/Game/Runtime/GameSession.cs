@@ -35,10 +35,12 @@ namespace LeftBehind.Runtime
         public SaveStorageService SaveStorage { get; private set; }
 
         public string LastMessage { get; set; } = string.Empty;
+        public string LastLoadError { get; private set; } = string.Empty;
         public bool ShowInventoryPanel { get; set; }
         public bool ShowCraftPanel { get; set; }
 
         private readonly List<CropPlotService> _plots = new List<CropPlotService>();
+        private readonly Dictionary<string, int> _pickupRemaining = new Dictionary<string, int>(StringComparer.Ordinal);
         private bool _initialized;
 
         private void Awake()
@@ -97,6 +99,24 @@ namespace LeftBehind.Runtime
         {
             if (plot != null)
                 _plots.Remove(plot);
+        }
+
+        public void SetPickupRemaining(string targetId, int remaining)
+        {
+            if (string.IsNullOrEmpty(targetId))
+                return;
+            _pickupRemaining[targetId] = Math.Max(0, remaining);
+        }
+
+        public void ClearPickupRemaining(string targetId)
+        {
+            if (!string.IsNullOrEmpty(targetId))
+                _pickupRemaining.Remove(targetId);
+        }
+
+        public int GetPickupRemaining(string targetId, int fallback)
+        {
+            return targetId != null && _pickupRemaining.TryGetValue(targetId, out int rem) ? rem : fallback;
         }
 
         public void StepSimulation(float deltaSeconds)
@@ -158,6 +178,11 @@ namespace LeftBehind.Runtime
             for (int i = 0; i < _plots.Count; ++i)
                 plotStates[i] = _plots[i].Capture();
 
+            var pickupStates = new IndoorStockEntry[_pickupRemaining.Count];
+            int pIdx = 0;
+            foreach (var pair in _pickupRemaining)
+                pickupStates[pIdx++] = new IndoorStockEntry(pair.Key, pair.Value);
+
             return new SaveGameV2
             {
                 version = 2,
@@ -171,6 +196,7 @@ namespace LeftBehind.Runtime
                 cropPlots = plotStates,
                 generators = BaseResources.CaptureGenerators(),
                 indoorStock = BaseResources.CaptureIndoorStock(),
+                pickupRemaining = pickupStates,
                 consumedActors = Interaction.CaptureConsumed()
             };
         }
@@ -180,30 +206,118 @@ namespace LeftBehind.Runtime
             EnsureInitialized();
             SaveGameV2 data = CaptureState();
             string json = JsonUtility.ToJson(data, true);
-            return SaveStorage.TryWriteAtomic(mapName, json);
+            return SaveStorage.TryWriteAtomic(mapName, json, IsValidSaveJson);
+        }
+
+        private bool IsValidSaveJson(string rawJson)
+        {
+            try
+            {
+                SaveGameV2 parsed = JsonUtility.FromJson<SaveGameV2>(rawJson);
+                return ValidateRestoreData(parsed, out _);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public bool ValidateRestoreData(SaveGameV2 data, out string error)
+        {
+            error = null;
+            if (!SaveStorageService.Validate(data))
+            {
+                error = "Invalid save schema or inventory rows.";
+                return false;
+            }
+            if (!SkillService.IsValidSnapshot(data.skills))
+            {
+                error = "Invalid skill snapshot.";
+                return false;
+            }
+            if (data.cropPlots != null)
+            {
+                for (int i = 0; i < data.cropPlots.Length; ++i)
+                {
+                    string savedId = data.cropPlots[i].stableId;
+                    bool matched = false;
+                    for (int j = 0; j < _plots.Count; ++j)
+                    {
+                        if (string.Equals(_plots[j].State.stableId, savedId, StringComparison.Ordinal))
+                        {
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (!matched)
+                    {
+                        error = $"Unmatched crop plot ID in save: {savedId ?? "<null>"}";
+                        return false;
+                    }
+                }
+            }
+            return true;
         }
 
         public bool LoadGame(out bool usedBackup)
         {
             EnsureInitialized();
             usedBackup = false;
-            if (!SaveStorage.TryRead(mapName, out string json, out usedBackup))
-                return false;
+            LastLoadError = string.Empty;
 
-            SaveGameV2 data = JsonUtility.FromJson<SaveGameV2>(json);
-            if (!SaveStorageService.Validate(data))
+            if (!SaveStorage.TryReadValidated(
+                mapName,
+                raw => JsonUtility.FromJson<SaveGameV2>(raw),
+                d => ValidateRestoreData(d, out _),
+                out SaveGameV2 data,
+                out usedBackup))
+            {
+                LastLoadError = "No valid primary or backup save found.";
                 return false;
+            }
+
+            return ApplyValidatedState(data);
+        }
+
+        public bool ApplyValidatedState(SaveGameV2 data)
+        {
+            EnsureInitialized();
+            if (!ValidateRestoreData(data, out string err))
+            {
+                LastLoadError = err;
+                return false;
+            }
 
             if (!Inventory.TryRestore(data.inventory))
+            {
+                LastLoadError = "Inventory restore rejected.";
                 return false;
+            }
+
+            if (!Skills.TryRestore(data.skills))
+            {
+                LastLoadError = "Skills restore rejected.";
+                return false;
+            }
 
             WorldMap.RestoreHomeWay(data.homeWay);
             Player.Restore(data.player);
             Clock.Restore(data.clock);
             Survival.Restore(data.survival);
-            Skills.TryRestore(data.skills);
             BaseResources.RestoreGenerators(data.generators);
             BaseResources.RestoreIndoorStock(data.indoorStock);
+
+            _pickupRemaining.Clear();
+            if (data.pickupRemaining != null)
+            {
+                for (int i = 0; i < data.pickupRemaining.Length; ++i)
+                {
+                    var entry = data.pickupRemaining[i];
+                    if (!string.IsNullOrEmpty(entry.supplyId))
+                        _pickupRemaining[entry.supplyId] = Math.Max(0, entry.remaining);
+                }
+            }
+
             Interaction.RestoreConsumed(data.consumedActors);
             SyncPickupVisuals();
 
@@ -222,6 +336,7 @@ namespace LeftBehind.Runtime
                     }
                 }
             }
+            LastLoadError = string.Empty;
             return true;
         }
 
@@ -242,8 +357,24 @@ namespace LeftBehind.Runtime
             var pickups = FindObjectsByType<PickupAdapter>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < pickups.Length; ++i)
             {
-                if (pickups[i] != null && pickups[i].session == this)
-                    pickups[i].gameObject.SetActive(!Interaction.IsConsumed(pickups[i].TargetId));
+                var p = pickups[i];
+                if (p == null || p.session != this)
+                    continue;
+
+                if (Interaction.IsConsumed(p.TargetId))
+                {
+                    p.count = 0;
+                    p.gameObject.SetActive(false);
+                }
+                else if (_pickupRemaining.TryGetValue(p.TargetId, out int rem))
+                {
+                    p.count = rem;
+                    p.gameObject.SetActive(rem > 0);
+                }
+                else
+                {
+                    p.gameObject.SetActive(true);
+                }
             }
         }
 

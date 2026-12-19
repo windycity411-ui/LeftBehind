@@ -154,9 +154,25 @@ namespace LeftBehind.Skills
             return _skills.ToArray();
         }
 
-        public bool TryRestore(SkillProgress[] snapshot)
+        public static bool IsValidSnapshot(SkillProgress[] snapshot)
         {
             if (snapshot == null)
+                return false;
+
+            for (int i = 0; i < snapshot.Length; ++i)
+            {
+                SkillProgress p = snapshot[i];
+                if (string.IsNullOrEmpty(p.skillId))
+                    return false;
+                if (p.knowledge < 0 || p.practice < 0 || p.successes < 0 || p.successes > p.practice)
+                    return false;
+            }
+            return true;
+        }
+
+        public bool TryRestore(SkillProgress[] snapshot)
+        {
+            if (!IsValidSnapshot(snapshot))
                 return false;
 
             _skills.Clear();

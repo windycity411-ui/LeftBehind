@@ -30,9 +30,9 @@ namespace LeftBehind.Save
             return GetSlotPath(mapName) + ".bak";
         }
 
-        // Atomic write: temp file -> backup existing -> replace target.
+        // Atomic write: temp file -> backup existing ONLY if valid -> replace target.
         // Caller provides serialized JSON (e.g., Unity JsonUtility.ToJson or System.Text.Json).
-        public bool TryWriteAtomic(string mapName, string json)
+        public bool TryWriteAtomic(string mapName, string json, Func<string, bool> isExistingValid = null)
         {
             if (string.IsNullOrWhiteSpace(json))
                 return false;
@@ -47,7 +47,23 @@ namespace LeftBehind.Save
                 File.WriteAllText(temp, json, new UTF8Encoding(false));
                 if (File.Exists(target))
                 {
-                    File.Copy(target, backup, true);
+                    bool shouldBackup = true;
+                    if (isExistingValid != null)
+                    {
+                        try
+                        {
+                            string existing = File.ReadAllText(target, Encoding.UTF8);
+                            shouldBackup = !string.IsNullOrWhiteSpace(existing) && isExistingValid(existing);
+                        }
+                        catch
+                        {
+                            shouldBackup = false;
+                        }
+                    }
+
+                    if (shouldBackup)
+                        File.Copy(target, backup, true);
+
                     File.Replace(temp, target, null);
                 }
                 else
@@ -67,6 +83,54 @@ namespace LeftBehind.Save
                 {
                     // Ignore temp cleanup failure.
                 }
+                return false;
+            }
+        }
+
+        public bool TryReadValidated<T>(string mapName, Func<string, T> deserialize, Func<T, bool> validate,
+            out T data, out bool usedBackup)
+        {
+            data = default;
+            usedBackup = false;
+
+            if (deserialize == null || validate == null)
+                return false;
+
+            string target = GetSlotPath(mapName);
+            if (TryReadAndValidateFile(target, deserialize, validate, out data))
+                return true;
+
+            string backup = GetBackupPath(mapName);
+            if (TryReadAndValidateFile(backup, deserialize, validate, out data))
+            {
+                usedBackup = true;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryReadAndValidateFile<T>(string path, Func<string, T> deserialize, Func<T, bool> validate, out T data)
+        {
+            data = default;
+            if (!File.Exists(path))
+                return false;
+
+            try
+            {
+                string raw = File.ReadAllText(path, Encoding.UTF8);
+                if (string.IsNullOrWhiteSpace(raw))
+                    return false;
+
+                T parsed = deserialize(raw);
+                if (!validate(parsed))
+                    return false;
+
+                data = parsed;
+                return true;
+            }
+            catch
+            {
                 return false;
             }
         }

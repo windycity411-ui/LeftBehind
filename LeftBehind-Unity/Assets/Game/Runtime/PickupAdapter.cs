@@ -22,12 +22,15 @@ namespace LeftBehind.Runtime
             }
             if (added >= count)
             {
+                count = 0;
                 session.Interaction.MarkConsumed(TargetId);
+                session.ClearPickupRemaining(TargetId);
                 gameObject.SetActive(false);
             }
             else
             {
                 count -= added;
+                session.SetPickupRemaining(TargetId, count);
             }
             session.LastMessage = $"{itemId} x{added} 획득";
             return true;
