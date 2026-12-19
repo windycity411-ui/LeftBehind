@@ -30,6 +30,24 @@ namespace LeftBehind.Simulation
     {
         private readonly Dictionary<string, BarterOffer> _offers =
             new Dictionary<string, BarterOffer>(StringComparer.Ordinal);
+        private int _lastRestockDay = -1;
+
+        public void RestockDaily(int currentDay, int targetStock = 3)
+        {
+            if (currentDay <= 0 || currentDay == _lastRestockDay)
+                return;
+            _lastRestockDay = currentDay;
+            var keys = new List<string>(_offers.Keys);
+            for (int i = 0; i < keys.Count; ++i)
+            {
+                var o = _offers[keys[i]];
+                if (o.stock < targetStock)
+                {
+                    o.stock = targetStock;
+                    _offers[keys[i]] = o;
+                }
+            }
+        }
 
         public void RegisterOffer(BarterOffer offer)
         {
