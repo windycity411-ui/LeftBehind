@@ -25,12 +25,16 @@ namespace LeftBehind.Runtime
                 target != null ? target.InteractionPrompt : string.Empty);
 
             GUI.Box(new Rect(12, 12, 360, 114), "LeftBehind (Unity U2~U6)");
-            GUI.Label(new Rect(22, 34, 340, 20), $"{hud.TimeText} · {hud.WeatherText} · {hud.ZoneText}");
-            GUI.Label(new Rect(22, 54, 340, 20), $"포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth} · 난이도 +{hud.DifficultyPenalty}");
+            int year = CalendarRules.GetYear(session.Clock.Day);
+            int seasonDay = CalendarRules.GetDayOfSeason(session.Clock.Day);
+            string seasonLabel = FormatSeason(CalendarRules.GetSeason(session.Clock.Day));
             string regionId = session.GetCurrentRegionId();
             string powerText = session.Regions.GetPowerSourceLabel(regionId);
             string waterText = session.Regions.HasWater(regionId) ? "수도 정상" : "단수";
-            GUI.Label(new Rect(22, 74, 340, 20), $"거점: {session.WorldMap.CurrentHomeWay} · {powerText} · {waterText}");
+            string fridgeText = session.Regions.HasPower(regionId) ? "냉장 ON" : "상온";
+            GUI.Label(new Rect(22, 34, 340, 20), $"{year}년차 {seasonLabel} {seasonDay}일 · {hud.TimeText} · {hud.WeatherText}");
+            GUI.Label(new Rect(22, 54, 340, 20), $"{hud.ZoneText} · 포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth}");
+            GUI.Label(new Rect(22, 74, 340, 20), $"{session.WorldMap.CurrentHomeWay} · {powerText} · {waterText} · {fridgeText}");
             GUI.Label(new Rect(22, 94, 340, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);
 
             // U4: Live north-up minimap in top-right corner.
@@ -69,6 +73,17 @@ namespace LeftBehind.Runtime
 
             // Player marker centered.
             GUI.Label(new Rect(rect.x + rect.width * 0.5f - 8f, rect.y + rect.height * 0.5f - 10f, 20f, 20f), "▲");
+        }
+
+        private static string FormatSeason(CalendarSeason s)
+        {
+            switch (s)
+            {
+                case CalendarSeason.Summer: return "여름";
+                case CalendarSeason.Autumn: return "가을";
+                case CalendarSeason.Winter: return "겨울";
+                default: return "봄";
+            }
         }
 
         private void DrawInventoryPanel()

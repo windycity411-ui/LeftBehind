@@ -27,7 +27,8 @@ internal static class AllModulesTests
         TestUeSaveImporter();
         TestRegionalGridP7();
         TestChloeReviewA1ToA7();
-        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport, P7, A1-A7");
+        TestSeasonsP8();
+        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport, P7, A1-A7, P8");
     }
 
     private static void TestSkillsSurvivalFarmingCrafting()
@@ -307,5 +308,35 @@ internal static class AllModulesTests
         crisis.Tick(100f);
         Check(crisis.ActiveCount == 1, "A-7: blackout does not auto-resolve with time");
         Check(crisis.Resolve("blk_1", cg) && cg.HasPower("home202"), "A-7: explicit resolve restores power");
+    }
+
+    private static void TestSeasonsP8()
+    {
+        var seasons = new SeasonWeatherService();
+        Check(SeasonWeatherService.GetCropSeasonMultiplier(SeasonKind.Summer, isRice: true) > 1f, "P8: summer boosts rice");
+        Check(SeasonWeatherService.GetCropSeasonMultiplier(SeasonKind.Winter, isRice: false) < 0.5f, "P8: winter slows veg");
+
+        seasons.TrackFood("bag_0", "Vegetables", 1.0f);
+        seasons.TickSpoilage(10f, SeasonKind.Summer, refrigerated: false);
+        float unref = seasons.CaptureFood()[0].freshness;
+
+        var seasonsFridge = new SeasonWeatherService();
+        seasonsFridge.TrackFood("bag_0", "Vegetables", 1.0f);
+        seasonsFridge.TickSpoilage(10f, SeasonKind.Summer, refrigerated: true);
+        float refrig = seasonsFridge.CaptureFood()[0].freshness;
+        Check(refrig > unref, "P8: fridge slows spoilage vs room temp");
+
+        // Reject duplicate stackKey atomically.
+        var dup = new[]
+        {
+            new FoodFreshnessEntry("bag_0", "Vegetables", 0.5f),
+            new FoodFreshnessEntry("bag_0", "Rice", 0.5f)
+        };
+        Check(!seasons.TryRestoreFood(dup), "P8: duplicate stackKey rejected");
+        Check(Math.Abs(seasons.CaptureFood()[0].freshness - unref) < 0.0001f, "P8: state intact on reject");
+
+        // Old save empty array compat.
+        Check(seasons.TryRestoreFood(Array.Empty<FoodFreshnessEntry>()) && seasons.CaptureFood().Length == 0,
+            "P8: empty food array loads cleanly");
     }
 }

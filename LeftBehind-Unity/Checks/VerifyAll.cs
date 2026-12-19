@@ -41,6 +41,7 @@ public static class VerifyAll
         var hud = new HudViewModel().Build(new WorldClockService(), new SurvivalService(), new WorldMapService(), default, "");
         if (string.IsNullOrEmpty(hud.TimeText)) throw new Exception("HUD failed");
 
+        VerifyP8.Run();
         Debug.Log("UNITY ALL PASS " + Application.unityVersion);
     }
 }

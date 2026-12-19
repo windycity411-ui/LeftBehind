@@ -28,6 +28,7 @@ namespace LeftBehind.Runtime
         public WorldClockService Clock { get; private set; }
         public BaseResourceService BaseResources { get; private set; }
         public RegionalGridService Regions { get; private set; }
+        public SeasonWeatherService Seasons { get; private set; }
         public PlayerStateService Player { get; private set; }
         public InteractionService Interaction { get; private set; }
         public WorldMapService WorldMap { get; private set; }
@@ -78,6 +79,7 @@ namespace LeftBehind.Runtime
             BaseResources = new BaseResourceService();
             Regions = new RegionalGridService();
             ConfigureDefaultRegions();
+            Seasons = new SeasonWeatherService();
             Player = new PlayerStateService();
             Interaction = new InteractionService();
             WorldMap = new WorldMapService { ActiveMapName = mapName };
@@ -143,10 +145,15 @@ namespace LeftBehind.Runtime
 
             bool isRain = Clock.Weather == WorldWeather.Rain;
             bool isCold = Clock.Weather == WorldWeather.Cold;
+            SeasonKind season = SeasonWeatherService.GetSeason(Clock.Day);
             for (int i = 0; i < _plots.Count; ++i)
-                _plots[i].Tick(gameHours, isRain, isCold);
+            {
+                float seasonMult = SeasonWeatherService.GetCropSeasonMultiplier(season, _plots[i].State.isRice);
+                _plots[i].Tick(gameHours * seasonMult, isRain, isCold);
+            }
 
             Regions.Tick(gameHours, Clock.IsNight, Clock.Weather, id => BaseResources.IsRegionGeneratorRepaired(id));
+            Seasons.TickSpoilage(gameHours, season, Regions.HasPower(GetCurrentRegionId()));
         }
 
         private void Update()
@@ -201,6 +208,7 @@ namespace LeftBehind.Runtime
                 cropPlots = plotStates,
                 generators = BaseResources.CaptureGenerators(),
                 regions = Regions.Capture(),
+                foodFreshness = Seasons.CaptureFood(),
                 indoorStock = BaseResources.CaptureIndoorStock(),
                 pickupRemaining = pickupStates,
                 consumedActors = Interaction.CaptureConsumed()
@@ -246,6 +254,11 @@ namespace LeftBehind.Runtime
             if (data.regions != null && !RegionalGridService.IsValidSnapshot(data.regions))
             {
                 error = "Invalid or duplicate regional utility snapshot.";
+                return false;
+            }
+            if (data.foodFreshness != null && !IsValidFoodFreshnessSnapshot(data.foodFreshness))
+            {
+                error = "Invalid or duplicate food freshness snapshot.";
                 return false;
             }
             var available = new HashSet<string>(StringComparer.Ordinal);
@@ -324,6 +337,11 @@ namespace LeftBehind.Runtime
                 LastLoadError = "Regional utility restore rejected.";
                 return false;
             }
+            if (!Seasons.TryRestoreFood(data.foodFreshness ?? Array.Empty<FoodFreshnessEntry>()))
+            {
+                LastLoadError = "Food freshness restore rejected.";
+                return false;
+            }
             BaseResources.RestoreIndoorStock(data.indoorStock);
 
             _pickupRemaining.Clear();
@@ -350,6 +368,23 @@ namespace LeftBehind.Runtime
                 plot.Restore(savedPlots.TryGetValue(id, out var saved) ? saved : new CropPlotState(id));
             }
             LastLoadError = string.Empty;
+            return true;
+        }
+
+        public static bool IsValidFoodFreshnessSnapshot(FoodFreshnessEntry[] snapshot)
+        {
+            if (snapshot == null)
+                return false;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < snapshot.Length; ++i)
+            {
+                var e = snapshot[i];
+                if (string.IsNullOrWhiteSpace(e.stackKey) || string.IsNullOrWhiteSpace(e.itemId) ||
+                    !seen.Add(e.stackKey) || e.freshness < 0f || e.freshness > 1f)
+                {
+                    return false;
+                }
+            }
             return true;
         }
 

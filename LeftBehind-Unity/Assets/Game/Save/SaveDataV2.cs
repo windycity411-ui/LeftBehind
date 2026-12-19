@@ -40,6 +40,7 @@ namespace LeftBehind.Save
         public CropPlotState[] cropPlots = Array.Empty<CropPlotState>();
         public GeneratorState[] generators = Array.Empty<GeneratorState>();
         public RegionUtilityState[] regions = Array.Empty<RegionUtilityState>();
+        public FoodFreshnessEntry[] foodFreshness = Array.Empty<FoodFreshnessEntry>();
         public IndoorStockEntry[] indoorStock = Array.Empty<IndoorStockEntry>();
         public IndoorStockEntry[] pickupRemaining = Array.Empty<IndoorStockEntry>();
         public BuiltStructureState[] builtStructures = Array.Empty<BuiltStructureState>();
