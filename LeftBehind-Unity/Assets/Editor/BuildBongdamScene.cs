@@ -19,7 +19,7 @@ public static class BuildBongdamScene
     public const int CommercialMaxFloors = 2;       // 상가 최대 2층 (6.4m)
     public const float ApartmentRoomSize = 8.0f;    // 아파트 룸 가로/세로 8m x 8m
     public const float CommercialRoomSize = 16.0f;  // 상가 룸 가로/세로 = 아파트의 2배 (16m x 16m)
-    public const float StairwellWidth = 4.0f;       // 계단실 폭 4m
+    public const float StairwellWidth = 5.2f;       // 양방향 U자형 계단실 폭 5.2m (올라감/내려감 2레인)
     public const string Building202Id = "626597540";
 
     [Serializable]
@@ -241,26 +241,17 @@ public static class BuildBongdamScene
             MakeBox(floorGo.transform, "RoomSlab", new Vector3(0f, slabCenterY, 0f),
                 new Vector3(ApartmentRoomSize, slabThick, ApartmentRoomSize), floorMat);
 
-            // Stairwell layout: hallway walkway (x: 4.0..5.6) runs full depth so every floor connects smoothly
-            // between the room doorway, south landing (stair start), and north landing (stair end).
-            float hallWidth = 1.6f;
-            float stairWidth = StairwellWidth - hallWidth;            // 2.4m
-            float hallCenterX = halfRoom + hallWidth * 0.5f;          // 4.8m
-            float stairCenterX = halfRoom + hallWidth + stairWidth * 0.5f; // 6.8m
+            // South hallway landing across full stairwell width (z: -4.0..-1.5)
+            // Connects room doorway, East UP lane start, and West DOWN lane arrival on every floor.
+            float stairAreaCenterX = halfRoom + StairwellWidth * 0.5f;   // 6.6m
+            MakeBox(floorGo.transform, "StairLanding_South", new Vector3(stairAreaCenterX, slabCenterY, -2.75f),
+                new Vector3(StairwellWidth, slabThick, 2.5f), floorMat);
 
-            MakeBox(floorGo.transform, "StairHallway", new Vector3(hallCenterX, slabCenterY, 0f),
-                new Vector3(hallWidth, slabThick, ApartmentRoomSize), floorMat);
-            MakeBox(floorGo.transform, "StairLanding_South", new Vector3(stairCenterX, slabCenterY, -2.75f),
-                new Vector3(stairWidth, slabThick, 2.5f), floorMat);
             if (f == 0)
             {
-                MakeBox(floorGo.transform, "StairLanding_North", new Vector3(stairCenterX, slabCenterY, 1.25f),
-                    new Vector3(stairWidth, slabThick, 5.5f), floorMat);
-            }
-            else
-            {
-                MakeBox(floorGo.transform, "StairLanding_North", new Vector3(stairCenterX, slabCenterY, 2.75f),
-                    new Vector3(stairWidth, slabThick, 2.5f), floorMat);
+                // Solid base under ground floor stairwell
+                MakeBox(floorGo.transform, "StairGround_Fill", new Vector3(stairAreaCenterX, slabCenterY, 1.25f),
+                    new Vector3(StairwellWidth, slabThick, 5.5f), floorMat);
             }
 
             float wallMidY = topY + wallH * 0.5f;
@@ -306,25 +297,74 @@ public static class BuildBongdamScene
                     new Vector3(0.9f, 1.1f, 0f), 90f, doorMat);
             }
 
-            // Walkable sloped stair ramp connecting f -> f+1 inside stairwell
+            // Two-way U-turn switchback staircase connecting floor f <-> f+1 with gentle ~24.6 deg slope:
+            //   UP:   South landing -> East lane (x=7.85) -> Mid-landing (z=+2..+4, +1.6m) -> West lane (x=5.35) -> Next floor south landing
+            //   DOWN: Next floor south landing -> West lane -> Mid-landing -> East lane -> Lower floor south landing
             if (f < ApartmentMaxFloors - 1)
             {
-                Vector3 stairStart = new Vector3(stairCenterX, f * FloorHeight, -1.5f);
-                Vector3 stairEnd = new Vector3(stairCenterX, (f + 1) * FloorHeight, 2.0f);
-                Vector3 mid = (stairStart + stairEnd) * 0.5f;
-                Vector3 delta = stairEnd - stairStart;
-                float length = delta.magnitude;
-                float angleX = -Mathf.Atan2(delta.y, delta.z) * Mathf.Rad2Deg;
+                float laneWidth = 2.3f;
+                float eastLaneX = halfRoom + StairwellWidth - 0.15f - laneWidth * 0.5f; // 7.9m
+                float westLaneX = halfRoom + 0.15f + laneWidth * 0.5f;                  // 5.3m
+                float midY = f * FloorHeight + FloorHeight * 0.5f;                      // +1.6m mid-landing
 
-                var ramp = MakeBox(floorGo.transform, $"StairRamp_{f + 1}to{f + 2}F", mid - new Vector3(0f, 0.1f, 0f),
-                    new Vector3(stairWidth - 0.15f, 0.2f, length), stairMat);
-                ramp.transform.localRotation = Quaternion.Euler(angleX, 0f, 0f);
+                // Mid-landing slab at north end of stairwell
+                MakeBox(floorGo.transform, $"MidLanding_{f + 1}to{f + 2}F",
+                    new Vector3(stairAreaCenterX, midY - slabThick * 0.5f, 3.0f),
+                    new Vector3(StairwellWidth, slabThick, 2.0f), floorMat);
+
+                // Lower flight (East lane): south landing (f) <-> mid-landing
+                CreateStairFlight(floorGo.transform, $"StairFlight_Lower_{f + 1}F",
+                    new Vector3(eastLaneX, f * FloorHeight, -1.5f),
+                    new Vector3(eastLaneX, midY, 2.0f),
+                    laneWidth, stairMat, wallMat);
+
+                // Upper flight (West lane): mid-landing <-> next floor south landing (f+1)
+                CreateStairFlight(floorGo.transform, $"StairFlight_Upper_{f + 1}to{f + 2}F",
+                    new Vector3(westLaneX, midY, 2.0f),
+                    new Vector3(westLaneX, (f + 1) * FloorHeight, -1.5f),
+                    laneWidth, stairMat, wallMat);
+
+                // Subtle center divider rail between East & West lanes
+                MakeBox(floorGo.transform, $"StairDivider_{f + 1}F",
+                    new Vector3(stairAreaCenterX, midY, 0.25f),
+                    new Vector3(0.12f, 2.4f, 3.5f), wallMat);
             }
         }
 
         // Roof cap above 4F
         MakeBox(root.transform, "Roof", new Vector3(StairwellWidth * 0.5f, ApartmentMaxFloors * FloorHeight + 0.1f, 0f),
             new Vector3(ApartmentRoomSize + StairwellWidth + 0.4f, 0.2f, ApartmentRoomSize + 0.4f), roofMat);
+    }
+
+    private static void CreateStairFlight(Transform parent, string name, Vector3 start, Vector3 end,
+        float width, Material stairMat, Material treadMat)
+    {
+        Vector3 delta = end - start;
+        float horiz = Mathf.Abs(delta.z);
+        float length = delta.magnitude;
+        Vector3 mid = (start + end) * 0.5f;
+        float pitch = -Mathf.Atan2(delta.y, delta.z) * Mathf.Rad2Deg;
+        // Handle flights running toward -Z (upper return flight)
+        if (delta.z < 0f)
+            pitch = -Mathf.Atan2(delta.y, -delta.z) * Mathf.Rad2Deg;
+
+        // Smooth walkable collider ramp underneath (zero snagging going up or down)
+        var ramp = MakeBox(parent, name + "_Ramp", mid - new Vector3(0f, 0.1f, 0f),
+            new Vector3(width, 0.2f, length), stairMat);
+        ramp.transform.localRotation = Quaternion.Euler(delta.z >= 0f ? pitch : -pitch, 0f, 0f);
+
+        // Visual step treads (no collider so movement stays silky smooth)
+        int steps = 8;
+        float stepDepth = horiz / steps;
+        float stepHeight = delta.y / steps;
+        for (int s = 0; s < steps; ++s)
+        {
+            float t = (s + 0.5f) / steps;
+            Vector3 p = Vector3.Lerp(start, end, t);
+            var tread = MakeBox(parent, $"{name}_Step_{s}", new Vector3(p.x, p.y - stepHeight * 0.5f, p.z),
+                new Vector3(width, Mathf.Abs(stepHeight), stepDepth), treadMat);
+            UnityEngine.Object.DestroyImmediate(tread.GetComponent<Collider>());
+        }
     }
 
     private static void CreateInteractiveDoor(Transform parent, GameSession session, string id, string label,

@@ -156,12 +156,12 @@ namespace LeftBehind.Runtime
             }
         }
 
-        // Tracks floor slabs and stair ramps beneath the player so multi-floor apartments work smoothly.
+        // Tracks floor slabs and stair ramps beneath the player so multi-floor apartments work smoothly both up and down.
         private void UpdateGroundHeight()
         {
             Vec3 pos = session.Player.Position;
             float footY = pos.y - _footOffset;
-            const float stepUpAllowance = 0.9f;
+            const float stepUpAllowance = 0.65f;
             Vector3 origin = new Vector3(pos.x, footY + stepUpAllowance, pos.z);
 
             RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
@@ -172,7 +172,7 @@ namespace LeftBehind.Runtime
                 var h = hits[i];
                 if (h.collider == null || h.collider.transform == transform || h.collider.transform.IsChildOf(transform))
                     continue;
-                if (h.normal.y < 0.35f)
+                if (h.normal.y < 0.45f)
                     continue;
                 if (h.point.y <= footY + stepUpAllowance && h.point.y > bestY)
                 {
@@ -181,7 +181,15 @@ namespace LeftBehind.Runtime
                 }
             }
 
-            session.Player.GroundY = found ? (bestY + _footOffset) : _footOffset;
+            float targetGroundY = found ? (bestY + _footOffset) : _footOffset;
+            session.Player.GroundY = targetGroundY;
+
+            // Smoothly hug slope when descending/ascending stairs while grounded (prevents micro-bouncing or snapping).
+            if (session.Player.IsGrounded && found && Mathf.Abs(targetGroundY - pos.y) <= stepUpAllowance)
+            {
+                float smoothY = Mathf.Lerp(pos.y, targetGroundY, Mathf.Clamp01(Time.deltaTime * 22f));
+                session.Player.SetHeightImmediate(smoothY);
+            }
         }
     }
 }
