@@ -16,6 +16,7 @@ namespace LeftBehind.Runtime
                 return;
 
             session.EnsureInitialized();
+            DrawWorldLabels();
             var target = session.Interaction.FindBestTarget("player", session.Player.Position);
             HudSnapshot hud = session.HudModel.Build(
                 session.Clock,
@@ -85,6 +86,48 @@ namespace LeftBehind.Runtime
                 case CalendarSeason.Winter: return "겨울";
                 default: return "봄";
             }
+        }
+
+        private void DrawWorldLabels()
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+                return;
+
+            var items = FindObjectsByType<InteractableAdapterBase>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < items.Length; ++i)
+            {
+                var item = items[i];
+                if (item == null || item.session != session)
+                    continue;
+
+                Vector3 worldPos = item.transform.position + Vector3.up * 1.15f;
+                float dist = Vector3.Distance(cam.transform.position, worldPos);
+                if (dist > 25f)
+                    continue;
+
+                Vector3 screen = cam.WorldToScreenPoint(worldPos);
+                if (screen.z <= 0f)
+                    continue;
+
+                string label = GetKoreanLabel(item);
+                float sx = screen.x - 65f;
+                float sy = Screen.height - screen.y - 12f;
+                GUI.Box(new Rect(sx, sy, 130f, 22f), label);
+            }
+        }
+
+        private static string GetKoreanLabel(InteractableAdapterBase item)
+        {
+            if (item is PickupAdapter p) return $"{p.itemId} x{p.count}";
+            if (item is LockerAdapter) return "거점 창고";
+            if (item is CropPlotAdapter) return "텃밭";
+            if (item is WorkbenchAdapter) return "작업대";
+            if (item is CooktopAdapter) return "조리대 / 급수";
+            if (item is GeneratorAdapter g) return $"발전기 ({g.regionId})";
+            if (item is PowerSwitchAdapter sw) return $"배전반 ({sw.regionId})";
+            if (item is DoorPortalAdapter d) return d.label;
+            return item.TargetId;
         }
 
         private void DrawInventoryPanel()
