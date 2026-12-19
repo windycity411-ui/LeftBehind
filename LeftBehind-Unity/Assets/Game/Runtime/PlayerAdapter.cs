@@ -71,16 +71,21 @@ namespace LeftBehind.Runtime
             bool uiOpen = session.ShowInventoryPanel || session.ShowCraftPanel || session.MapModel.IsFullMapOpen;
             if (!uiOpen)
             {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-
-                // Rotate camera only while dragging with left or right mouse button.
-                if (Input.GetMouseButton(0) || Input.GetMouseButton(1))
+                bool dragging = Input.GetMouseButton(0) || Input.GetMouseButton(1);
+                // Hide and lock pointer while dragging; show unlocked pointer when released.
+                if (dragging)
                 {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
                     float lookX = Input.GetAxis("Mouse X") * mouseSensitivity;
                     float lookY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
                     if (Mathf.Abs(lookX) > 0.0001f || Mathf.Abs(lookY) > 0.0001f)
                         session.Player.Look(lookX, lookY);
+                }
+                else
+                {
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
                 }
 
                 float forward = Input.GetAxisRaw("Vertical");
@@ -93,6 +98,11 @@ namespace LeftBehind.Runtime
                     if (session.Interaction.TryInteractNearest("player", session.Player.Position, out var target))
                         session.LastMessage = target.InteractionPrompt;
                 }
+            }
+            else
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
             }
 
             Vec3 pos = session.Player.Position;
