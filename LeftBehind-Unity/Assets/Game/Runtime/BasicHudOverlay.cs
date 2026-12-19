@@ -17,6 +17,29 @@ namespace LeftBehind.Runtime
         private Vector2 _lastPanMousePos;
         private bool _wasFullMapOpen;
 
+        private string _overheadText;
+        private Color _overheadColor = Color.white;
+        private float _overheadTimer = -1f;
+        private const float OverheadHoldSeconds = 2.0f;
+        private const float OverheadFadeSeconds = 0.6f;
+
+        private void Update()
+        {
+            if (_overheadTimer >= 0f)
+            {
+                _overheadTimer += Time.deltaTime;
+                if (_overheadTimer >= OverheadHoldSeconds + OverheadFadeSeconds)
+                    _overheadTimer = -1f;
+            }
+        }
+
+        public void ShowOverheadFeedback(string message, bool isSuccess)
+        {
+            _overheadText = message;
+            _overheadColor = isSuccess ? new Color(0.55f, 1.0f, 0.55f, 1f) : new Color(1.0f, 0.48f, 0.45f, 1f);
+            _overheadTimer = 0f;
+        }
+
         private void OnGUI()
         {
             if (session == null)
@@ -24,6 +47,7 @@ namespace LeftBehind.Runtime
 
             session.EnsureInitialized();
             DrawWorldLabels();
+            DrawOverheadFeedback();
             var target = session.Interaction.FindBestTarget("player", session.Player.Position);
             HudSnapshot hud = session.HudModel.Build(
                 session.Clock,
@@ -326,18 +350,26 @@ namespace LeftBehind.Runtime
                 {
                     if (session.Skills.GetStage(recipe.SkillId) < SkillStage.Studied)
                     {
-                        session.LastMessage = $"{recipe.DisplayName}: 기술({recipe.SkillId}) 미습득";
+                        string msg = $"{recipe.DisplayName}: 기술({recipe.SkillId}) 미습득";
+                        session.LastMessage = msg;
+                        ShowOverheadFeedback(msg, isSuccess: false);
                     }
                     else if (!session.Crafting.HasIngredients(recipe, session.Inventory))
                     {
-                        session.LastMessage = $"{recipe.DisplayName}: 재료 부족 ({costText})";
+                        string msg = $"{recipe.DisplayName}: 재료 부족";
+                        session.LastMessage = $"{msg} ({costText})";
+                        ShowOverheadFeedback(msg, isSuccess: false);
                     }
                     else
                     {
                         bool executed = session.Crafting.TryCraft(recipe.Id, session.Inventory, session.Skills, SkillStage.Studied, out bool ok, out _, out _);
+                        string msg = executed
+                            ? (ok ? $"{recipe.DisplayName} 제작 성공!" : $"{recipe.DisplayName} 제작 실패")
+                            : $"{recipe.DisplayName} 제작 불가";
                         session.LastMessage = executed
                             ? (ok ? $"{recipe.DisplayName} 제작 완료" : $"{recipe.DisplayName} 제작 실패 (재료 일부 소모)")
                             : $"{recipe.DisplayName} 제작 불가 (가방 공간/상태 확인)";
+                        ShowOverheadFeedback(msg, isSuccess: executed && ok);
                     }
                 }
                 y += 30;
@@ -362,22 +394,74 @@ namespace LeftBehind.Runtime
                 {
                     if (session.Skills.GetStage(recipe.SkillId) < SkillStage.Studied)
                     {
-                        session.LastMessage = $"{recipe.DisplayName}: 기술({recipe.SkillId}) 미습득";
+                        string msg = $"{recipe.DisplayName}: 기술({recipe.SkillId}) 미습득";
+                        session.LastMessage = msg;
+                        ShowOverheadFeedback(msg, isSuccess: false);
                     }
                     else if (!session.Crafting.HasIngredients(recipe, session.Inventory))
                     {
-                        session.LastMessage = $"{recipe.DisplayName}: 재료 부족 ({costText})";
+                        string msg = $"{recipe.DisplayName}: 재료 부족";
+                        session.LastMessage = $"{msg} ({costText})";
+                        ShowOverheadFeedback(msg, isSuccess: false);
                     }
                     else
                     {
                         bool executed = session.Crafting.TryCook(recipe.Id, session.Inventory, session.Skills, out bool ok, out _, out _);
+                        string msg = executed
+                            ? (ok ? $"{recipe.DisplayName} 요리 성공!" : $"{recipe.DisplayName} 요리 실패 (탄 밥)")
+                            : $"{recipe.DisplayName} 요리 불가";
                         session.LastMessage = executed
                             ? (ok ? $"{recipe.DisplayName} 요리 완료" : $"{recipe.DisplayName} 요리 실패 (탄 밥)")
                             : $"{recipe.DisplayName} 요리 불가 (가방 공간/상태 확인)";
+                        ShowOverheadFeedback(msg, isSuccess: executed && ok);
                     }
                 }
                 y += 30;
             }
+        }
+
+        private void DrawOverheadFeedback()
+        {
+            if (_overheadTimer < 0f || string.IsNullOrEmpty(_overheadText))
+                return;
+
+            Camera cam = Camera.main;
+            if (cam == null)
+                return;
+
+            var p = session.Player.Position;
+            Vector3 worldPos = new Vector3(p.x, p.y + 2.2f, p.z);
+            Vector3 screen = cam.WorldToScreenPoint(worldPos);
+            if (screen.z <= 0f)
+                return;
+
+            float alpha = 1f;
+            if (_overheadTimer > OverheadHoldSeconds)
+            {
+                float t = (_overheadTimer - OverheadHoldSeconds) / OverheadFadeSeconds;
+                alpha = Mathf.Clamp01(1f - t);
+            }
+
+            const float width = 220f;
+            const float height = 28f;
+            Rect rect = new Rect(screen.x - width * 0.5f, Screen.height - screen.y - height * 0.5f, width, height);
+
+            Color prevColor = GUI.color;
+            Color bgCol = new Color(1f, 1f, 1f, alpha);
+            GUI.color = bgCol;
+            GUI.Box(rect, string.Empty);
+
+            var style = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 13
+            };
+            Color textCol = _overheadColor;
+            textCol.a = alpha;
+            style.normal.textColor = textCol;
+            GUI.Label(rect, _overheadText, style);
+            GUI.color = prevColor;
         }
 
         private string FormatRecipeCosts(RecipeDef recipe)
