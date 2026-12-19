@@ -34,8 +34,7 @@ namespace LeftBehind.Runtime
                 if (Plot.State.growth >= 1f)
                     return Plot.State.isRice ? "E 밭벼 수확" : "E 채소 수확";
                 int pct = Mathf.FloorToInt(Plot.State.growth * 100f);
-                int wet = Mathf.RoundToInt(Plot.State.moisture * 100f);
-                return $"성장 {pct}% · 수분 {wet}% (E 급수)";
+                return $"성장 {pct}% (자연 성장 중)";
             }
         }
 
@@ -58,9 +57,8 @@ namespace LeftBehind.Runtime
                 return ok;
             }
 
-            bool watered = Plot.Water(session.Inventory);
-            session.LastMessage = watered ? "급수 완료" : "농업용수가 부족하거나 이미 촉촉합니다.";
-            return watered;
+            session.LastMessage = $"자연 성장 중 ({Mathf.FloorToInt(Plot.State.growth * 100f)}%)";
+            return true;
         }
     }
 }

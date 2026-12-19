@@ -125,7 +125,7 @@ namespace LeftBehind.Runtime
             if (item is LockerAdapter) return "거점 창고";
             if (item is CropPlotAdapter) return "텃밭";
             if (item is WorkbenchAdapter) return "작업대";
-            if (item is CooktopAdapter) return "조리대 / 급수";
+            if (item is CooktopAdapter) return "조리대";
             if (item is GeneratorAdapter g) return $"발전기 ({g.regionId})";
             if (item is PowerSwitchAdapter sw) return $"배전반 ({sw.regionId})";
             if (item is DoorPortalAdapter d) return d.label;
@@ -191,27 +191,13 @@ namespace LeftBehind.Runtime
 
         private void DrawCookPanel()
         {
-            GUI.Box(new Rect(448, 120, 260, 240), "조리대 요리 / 급수 — ESC 닫기");
+            GUI.Box(new Rect(448, 120, 260, 200), "조리대 요리 — ESC 닫기");
             if (GUI.Button(new Rect(618, 124, 82, 20), "닫기 (ESC)"))
             {
                 session.ShowCookPanel = false;
                 return;
             }
             float y = 148;
-            if (GUI.Button(new Rect(458, y, 240, 24), "농업용수 보충 (최대 3개)"))
-            {
-                string regionId = session.GetCurrentRegionId();
-                if (!session.Regions.HasWater(regionId))
-                {
-                    session.LastMessage = "단수 상태 — 전력 또는 수도 복구 필요";
-                }
-                else
-                {
-                    int refilled = LeftBehind.Farming.CropPlotService.RefillFarmWater(session.Inventory);
-                    session.LastMessage = refilled > 0 ? $"농업용수 {refilled}개 보충" : "이미 3개 이상 보유 중";
-                }
-            }
-            y += 30;
             foreach (var recipe in RecipeCatalog.All)
             {
                 if (!recipe.IsCooking)

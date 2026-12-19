@@ -37,16 +37,14 @@ namespace LeftBehind.Farming
             if (hours <= 0f || growth >= 1f)
                 return;
 
-            float wet = isRain || hours < moisture * 12f ? hours : moisture * 12f;
+            // Crops grow naturally after planting (farm water / moisture removed per design decision).
             float safeDuration = duration > 1f ? duration : 1f;
-            growth += wet * (isCold ? 0.75f : 1f) / safeDuration;
+            growth += hours * (isCold ? 0.75f : 1f) / safeDuration;
 
-            if (wet > 0f && growth >= 0.9999f)
+            if (growth >= 0.9999f)
                 growth = 1f;
 
-            moisture = isRain ? 1f : moisture - hours / 12f;
-            if (moisture < 0.000001f)
-                moisture = 0f;
+            moisture = 1f;
         }
     }
 
@@ -101,19 +99,14 @@ namespace LeftBehind.Farming
             _state.planted = true;
             _state.isRice = isRice;
             _state.growth = 0f;
-            _state.moisture = 0f;
+            _state.moisture = 1f;
             return true;
         }
 
         public bool Water(IInventory inventory)
         {
-            if (inventory == null || !_state.planted || _state.growth >= 1f || _state.moisture >= 1f)
-                return false;
-            if (!inventory.TryRemove(Container.Bag, "FarmWater", 1))
-                return false;
-
-            _state.moisture = 1f;
-            return true;
+            // Watering removed; crops grow naturally.
+            return false;
         }
 
         public void Tick(float elapsedGameHours, bool isRain, bool isCold)
