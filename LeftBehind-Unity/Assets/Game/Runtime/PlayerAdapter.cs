@@ -15,11 +15,41 @@ namespace LeftBehind.Runtime
 
         private void Start()
         {
+            EnsureVisualFallback();
             if (session != null)
             {
                 session.EnsureInitialized();
                 Vector3 p = transform.position;
                 session.Player.Teleport(new Vec3(p.x, p.y, p.z), transform.eulerAngles.y);
+            }
+        }
+
+        public void EnsureVisualFallback()
+        {
+            var capsuleRenderer = GetComponent<MeshRenderer>();
+            bool hasExternalModel = false;
+
+            if (characterAnimator != null)
+            {
+                var modelRenderers = characterAnimator.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < modelRenderers.Length; ++i)
+                {
+                    if (modelRenderers[i] != null && modelRenderers[i] != capsuleRenderer)
+                    {
+                        hasExternalModel = true;
+                        break;
+                    }
+                }
+            }
+
+            if (capsuleRenderer != null)
+                capsuleRenderer.enabled = !hasExternalModel;
+
+            // If falling back to the centered capsule primitive, keep it standing on ground (y=1).
+            if (!hasExternalModel && transform.position.y < 0.5f)
+            {
+                var p = transform.position;
+                transform.position = new Vector3(p.x, 1f, p.z);
             }
         }
 

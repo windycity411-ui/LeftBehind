@@ -14,10 +14,22 @@ public static class CreateU2Scene
     [MenuItem("LeftBehind/Build U2 Playtest Scene")]
     public static void Build()
     {
+        BuildInternal(includeStarterCharacter: false);
+    }
+
+    [MenuItem("LeftBehind/Build U2 Playtest Scene (With Starter Assets)")]
+    public static void BuildWithStarterAssets()
+    {
+        BuildInternal(includeStarterCharacter: true);
+    }
+
+    private static void BuildInternal(bool includeStarterCharacter)
+    {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var session = U2SceneBuilder.BuildPlaytestObjects(seedStarterData: false);
 
-        AttachStarterCharacter(session);
+        if (includeStarterCharacter)
+            AttachStarterCharacter(session);
 
         string dir = Path.GetDirectoryName(ScenePath);
         if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -27,7 +39,7 @@ public static class CreateU2Scene
             throw new Exception("Failed to save scene: " + ScenePath);
 
         AssetDatabase.Refresh();
-        Debug.Log("U2 SCENE BUILT " + ScenePath + " " + Application.unityVersion);
+        Debug.Log("U2 SCENE BUILT " + ScenePath + (includeStarterCharacter ? " [StarterAssets]" : " [Capsule]") + " " + Application.unityVersion);
     }
 
     private static void AttachStarterCharacter(GameSession session)

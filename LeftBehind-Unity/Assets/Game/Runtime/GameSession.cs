@@ -19,6 +19,7 @@ namespace LeftBehind.Runtime
     {
         public string mapName = "LB_Bongdam_Blockout";
         public string overrideSaveDirectory;
+        public bool seedStarterDataOnNewGame = true;
 
         public InventoryService Inventory { get; private set; }
         public SkillService Skills { get; private set; }
@@ -43,6 +44,22 @@ namespace LeftBehind.Runtime
         private void Awake()
         {
             EnsureInitialized();
+            if (seedStarterDataOnNewGame && !SaveStorage.TryRead(mapName, out _, out _))
+                SeedStarterData();
+        }
+
+        public void SeedStarterData()
+        {
+            EnsureInitialized();
+            Skills.LearnFromRelic("Farming", "농사", 2);
+            Skills.LearnFromRelic("Welding", "용접", 2);
+            Skills.LearnFromRelic("Cooking", "요리", 2);
+            Skills.LearnFromRelic("Electrical", "전기", 2);
+            Inventory.Add(Container.Bag, "VegetableSeeds", 3);
+            Inventory.Add(Container.Bag, "RiceSeeds", 3);
+            Inventory.Add(Container.Bag, "InstantNoodles", 1);
+            Inventory.Add(Container.Bag, "Screwdriver", 1);
+            Inventory.Add(Container.Bag, "Gasoline", 1);
         }
 
         public void EnsureInitialized()
@@ -187,6 +204,7 @@ namespace LeftBehind.Runtime
             BaseResources.RestoreGenerators(data.generators);
             BaseResources.RestoreIndoorStock(data.indoorStock);
             Interaction.RestoreConsumed(data.consumedActors);
+            SyncPickupVisuals();
 
             if (data.cropPlots != null)
             {
@@ -204,6 +222,16 @@ namespace LeftBehind.Runtime
                 }
             }
             return true;
+        }
+
+        private void SyncPickupVisuals()
+        {
+            var pickups = FindObjectsByType<PickupAdapter>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < pickups.Length; ++i)
+            {
+                if (pickups[i] != null && pickups[i].session == this)
+                    pickups[i].gameObject.SetActive(!Interaction.IsConsumed(pickups[i].TargetId));
+            }
         }
 
         private static WeatherKind ToSurvivalWeather(WorldWeather w)
