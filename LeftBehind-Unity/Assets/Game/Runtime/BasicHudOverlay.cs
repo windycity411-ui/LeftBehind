@@ -65,7 +65,7 @@ namespace LeftBehind.Runtime
             string waterText = session.Regions.HasWater(regionId) ? "수도 정상" : "단수";
             string fridgeText = session.Regions.HasPower(regionId) ? "냉장 ON" : "상온";
             GUI.Label(new Rect(22, 34, 340, 20), $"{year}년차 {seasonLabel} {seasonDay}일 · {hud.TimeText} · {hud.WeatherText}");
-            GUI.Label(new Rect(22, 54, 340, 20), $"{hud.ZoneText} · 포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth}");
+            GUI.Label(new Rect(22, 54, 340, 20), $"{hud.ZoneText} · 높이 {session.Player.Position.y:0.0}m · 포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth}");
             GUI.Label(new Rect(22, 74, 340, 20), $"{FormatHomeWay(session.WorldMap.CurrentHomeWay)} · {powerText} · {waterText} · {fridgeText}");
             GUI.Label(new Rect(22, 92, 340, 20), $"거점 Lv.{session.Building.BaseExpansionLevel} · NPC {session.Npcs.Capture().Length} · 위기 {session.Crises.ActiveCount} · 유산 {session.Chronicle.LegacyPoints}");
             GUI.Label(new Rect(22, 110, 340, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);

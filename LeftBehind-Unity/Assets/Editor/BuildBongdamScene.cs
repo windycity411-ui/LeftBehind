@@ -221,7 +221,8 @@ public static class BuildBongdamScene
 
         var floorMat = CreateMat("Apt202_Floor", new Color(0.76f, 0.73f, 0.67f));
         var wallMat = CreateMat("Apt202_Wall", new Color(0.84f, 0.82f, 0.77f));
-        var stairMat = CreateMat("Apt202_Stair", new Color(0.52f, 0.55f, 0.58f));
+        var stairUpMat = CreateMat("Apt202_StairUp", new Color(0.36f, 0.62f, 0.48f));
+        var stairDownMat = CreateMat("Apt202_StairDown", new Color(0.38f, 0.52f, 0.72f));
         var roofMat = CreateMat("Apt202_Roof", new Color(0.45f, 0.46f, 0.48f));
         var doorMat = CreateMat("Apt202_Door", new Color(0.46f, 0.30f, 0.16f));
 
@@ -312,22 +313,23 @@ public static class BuildBongdamScene
                     new Vector3(stairAreaCenterX, midY - slabThick * 0.5f, 3.0f),
                     new Vector3(StairwellWidth, slabThick, 2.0f), floorMat);
 
-                // Lower flight (East lane): south landing (f) <-> mid-landing
+                // Lower flight (East lane, green tint = UP from floor f): south landing (f) <-> mid-landing
                 CreateStairFlight(floorGo.transform, $"StairFlight_Lower_{f + 1}F",
-                    new Vector3(eastLaneX, f * FloorHeight, -1.5f),
-                    new Vector3(eastLaneX, midY, 2.0f),
-                    laneWidth, stairMat, wallMat);
+                    new Vector3(eastLaneX, f * FloorHeight, -1.75f),
+                    new Vector3(eastLaneX, midY, 2.25f),
+                    laneWidth, stairUpMat, wallMat);
 
-                // Upper flight (West lane): mid-landing <-> next floor south landing (f+1)
+                // Upper flight (West lane, blue tint = UP to floor f+1 / DOWN to floor f): mid-landing <-> next floor south landing (f+1)
                 CreateStairFlight(floorGo.transform, $"StairFlight_Upper_{f + 1}to{f + 2}F",
-                    new Vector3(westLaneX, midY, 2.0f),
-                    new Vector3(westLaneX, (f + 1) * FloorHeight, -1.5f),
-                    laneWidth, stairMat, wallMat);
+                    new Vector3(westLaneX, midY, 2.25f),
+                    new Vector3(westLaneX, (f + 1) * FloorHeight, -1.75f),
+                    laneWidth, stairDownMat, wallMat);
 
-                // Subtle center divider rail between East & West lanes
-                MakeBox(floorGo.transform, $"StairDivider_{f + 1}F",
-                    new Vector3(stairAreaCenterX, midY, 0.25f),
-                    new Vector3(0.12f, 2.4f, 3.5f), wallMat);
+                // Low center marker strip (no tall divider blocking view or raycasts)
+                var strip = MakeBox(floorGo.transform, $"StairDivider_{f + 1}F",
+                    new Vector3(stairAreaCenterX, midY + 0.05f, 0.25f),
+                    new Vector3(0.14f, 0.12f, 3.8f), wallMat);
+                UnityEngine.Object.DestroyImmediate(strip.GetComponent<Collider>());
             }
         }
 
