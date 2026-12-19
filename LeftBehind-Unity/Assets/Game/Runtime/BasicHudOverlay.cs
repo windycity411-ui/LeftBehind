@@ -10,6 +10,12 @@ namespace LeftBehind.Runtime
     {
         public GameSession session;
         private readonly BongdamMinimapRenderer _minimap = new BongdamMinimapRenderer();
+        private float _fullMapZoomMeters = 600f;
+        private Vector2 _fullMapCenterUV = new Vector2(0.5f, 0.5f);
+        private bool _fullMapInitialized;
+        private bool _isPanningFullMap;
+        private Vector2 _lastPanMousePos;
+        private bool _wasFullMapOpen;
 
         private void OnGUI()
         {
@@ -41,7 +47,12 @@ namespace LeftBehind.Runtime
             GUI.Label(new Rect(22, 110, 340, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);
 
             // U4: Live north-up minimap in top-right corner with OSM roads & buildings.
-            DrawMinimap(new Rect(Screen.width - 212, 12, 200, 200), "봉담 미니맵 (N↑)", isFullMap: false);
+            Rect miniRect = new Rect(Screen.width - 212, 12, 200, 200);
+            DrawMinimap(miniRect, $"봉담 미니맵 (N↑) {Mathf.RoundToInt(session.MapModel.ZoomMeters)}m", isFullMap: false);
+            if (GUI.Button(new Rect(miniRect.xMax - 54, miniRect.yMax - 24, 22, 18), "+"))
+                session.MapModel.SetZoom(session.MapModel.ZoomMeters * 0.75f);
+            if (GUI.Button(new Rect(miniRect.xMax - 28, miniRect.yMax - 24, 22, 18), "-"))
+                session.MapModel.SetZoom(session.MapModel.ZoomMeters * 1.33f);
 
             if (session.ShowInventoryPanel)
                 DrawInventoryPanel();
@@ -53,17 +64,47 @@ namespace LeftBehind.Runtime
                 DrawFeaturePanel();
             if (GUI.Button(new Rect(12, 150, 180, 24), "생활·마을·탐사 메뉴 (L)"))
                 session.ShowFeaturePanel = !session.ShowFeaturePanel;
-            if (session.MapModel.IsFullMapOpen)
+
+            bool isFullOpen = session.MapModel.IsFullMapOpen;
+            if (isFullOpen && !_wasFullMapOpen)
+            {
+                _minimap.EnsureLoaded();
+                if (_minimap.HasData)
+                    _fullMapCenterUV = _minimap.WorldToUV(session.Player.Position.x, session.Player.Position.z);
+                _fullMapInitialized = true;
+            }
+            if (!isFullOpen)
+                _isPanningFullMap = false;
+            _wasFullMapOpen = isFullOpen;
+
+            if (isFullOpen)
             {
                 Rect mapRect = new Rect(Screen.width * 0.15f, Screen.height * 0.1f, Screen.width * 0.7f, Screen.height * 0.8f);
-                DrawMinimap(mapRect, $"봉담 전체 지도 (M / ESC 닫기) · {MapViewModel.Attribution}", isFullMap: true);
+                DrawMinimap(mapRect, $"봉담 전체 지도 ({Mathf.RoundToInt(_fullMapZoomMeters)}m · 휠 확대/축소 · 드래그 이동) · {MapViewModel.Attribution}", isFullMap: true);
                 if (GUI.Button(new Rect(mapRect.xMax - 90, mapRect.y + 4, 82, 20), "닫기 (ESC)"))
                     session.MapModel.IsFullMapOpen = false;
                 if (GUI.Button(new Rect(mapRect.x + 8, mapRect.y + 4, 28, 20), "+"))
-                    session.MapModel.SetZoom(session.MapModel.ZoomMeters * 0.75f);
+                    AdjustFullMapZoom(0.75f);
                 if (GUI.Button(new Rect(mapRect.x + 40, mapRect.y + 4, 28, 20), "-"))
-                    session.MapModel.SetZoom(session.MapModel.ZoomMeters * 1.33f);
+                    AdjustFullMapZoom(1.33f);
+                if (GUI.Button(new Rect(mapRect.x + 72, mapRect.y + 4, 58, 20), "내 위치"))
+                {
+                    if (_minimap.HasData)
+                        _fullMapCenterUV = _minimap.WorldToUV(session.Player.Position.x, session.Player.Position.z);
+                }
+                if (GUI.Button(new Rect(mapRect.x + 134, mapRect.y + 4, 46, 20), "전체"))
+                {
+                    float fullSize = _minimap.HasData ? _minimap.HalfSpanM * 2f : 1000f;
+                    _fullMapZoomMeters = fullSize;
+                    _fullMapCenterUV = new Vector2(0.5f, 0.5f);
+                }
             }
+        }
+
+        private void AdjustFullMapZoom(float factor)
+        {
+            float maxMeters = _minimap.HasData ? _minimap.HalfSpanM * 2f : 1000f;
+            _fullMapZoomMeters = Mathf.Clamp(_fullMapZoomMeters * factor, 60f, maxMeters);
         }
 
         private void DrawMinimap(Rect rect, string title, bool isFullMap)
@@ -73,55 +114,99 @@ namespace LeftBehind.Runtime
             Rect view = new Rect(rect.x + 6f, rect.y + pad, rect.width - 12f, rect.height - pad - 6f);
 
             _minimap.EnsureLoaded();
+            float fullSize = _minimap.HasData ? _minimap.HalfSpanM * 2f : 1000f;
+            float zoomMeters = isFullMap ? _fullMapZoomMeters : session.MapModel.ZoomMeters;
+            float uvSpan = Mathf.Clamp(zoomMeters / fullSize, 0.05f, 1f);
+
+            // Handle mouse wheel zoom and full-map drag panning before drawing.
+            Event e = Event.current;
+            if (e != null && view.Contains(e.mousePosition))
+            {
+                if (e.type == EventType.ScrollWheel)
+                {
+                    float factor = e.delta.y > 0f ? 1.2f : 0.83f;
+                    if (isFullMap)
+                        AdjustFullMapZoom(factor);
+                    else
+                        session.MapModel.SetZoom(session.MapModel.ZoomMeters * factor);
+                    zoomMeters = isFullMap ? _fullMapZoomMeters : session.MapModel.ZoomMeters;
+                    uvSpan = Mathf.Clamp(zoomMeters / fullSize, 0.05f, 1f);
+                    e.Use();
+                }
+                else if (isFullMap && e.type == EventType.MouseDown && (e.button == 0 || e.button == 1))
+                {
+                    _isPanningFullMap = true;
+                    _lastPanMousePos = e.mousePosition;
+                    e.Use();
+                }
+            }
+
+            if (isFullMap && _isPanningFullMap && e != null)
+            {
+                if (e.type == EventType.MouseDrag)
+                {
+                    Vector2 delta = e.mousePosition - _lastPanMousePos;
+                    _lastPanMousePos = e.mousePosition;
+                    if (view.width > 1f && view.height > 1f)
+                    {
+                        _fullMapCenterUV.x -= (delta.x / view.width) * uvSpan;
+                        _fullMapCenterUV.y += (delta.y / view.height) * uvSpan;
+                        _fullMapCenterUV.x = Mathf.Clamp(_fullMapCenterUV.x, uvSpan * 0.5f, 1f - uvSpan * 0.5f);
+                        _fullMapCenterUV.y = Mathf.Clamp(_fullMapCenterUV.y, uvSpan * 0.5f, 1f - uvSpan * 0.5f);
+                    }
+                    e.Use();
+                }
+                else if (e.type == EventType.MouseUp)
+                {
+                    _isPanningFullMap = false;
+                    e.Use();
+                }
+            }
+
             if (_minimap.HasData)
             {
+                Vector2 center;
                 if (isFullMap)
                 {
-                    GUI.DrawTexture(view, _minimap.Texture, ScaleMode.StretchToFill);
-                    var puv = _minimap.WorldToUV(session.Player.Position.x, session.Player.Position.z);
-                    float px = view.x + Mathf.Clamp01(puv.x) * view.width;
-                    float py = view.y + (1f - Mathf.Clamp01(puv.y)) * view.height;
-                    GUI.Label(new Rect(px - 8f, py - 10f, 24f, 20f), "▲");
+                    if (!_fullMapInitialized)
+                    {
+                        _fullMapCenterUV = _minimap.WorldToUV(session.Player.Position.x, session.Player.Position.z);
+                        _fullMapInitialized = true;
+                    }
+                    center = _fullMapCenterUV;
                 }
                 else
                 {
-                    // Zoomed crop centered on player position (north-up)
-                    float fullSize = _minimap.HalfSpanM * 2f;
-                    float uvSpan = Mathf.Clamp(session.MapModel.ZoomMeters / fullSize, 0.05f, 1f);
-                    var center = _minimap.WorldToUV(session.Player.Position.x, session.Player.Position.z);
-                    float ux = Mathf.Clamp(center.x - uvSpan * 0.5f, 0f, 1f - uvSpan);
-                    float uy = Mathf.Clamp(center.y - uvSpan * 0.5f, 0f, 1f - uvSpan);
-                    GUI.DrawTextureWithTexCoords(view, _minimap.Texture, new Rect(ux, uy, uvSpan, uvSpan));
-
-                    float px = view.x + ((center.x - ux) / uvSpan) * view.width;
-                    float py = view.y + (1f - ((center.y - uy) / uvSpan)) * view.height;
-                    GUI.Label(new Rect(px - 8f, py - 10f, 24f, 20f), "▲");
+                    center = _minimap.WorldToUV(session.Player.Position.x, session.Player.Position.z);
                 }
+
+                float ux = Mathf.Clamp(center.x - uvSpan * 0.5f, 0f, 1f - uvSpan);
+                float uy = Mathf.Clamp(center.y - uvSpan * 0.5f, 0f, 1f - uvSpan);
+                GUI.DrawTextureWithTexCoords(view, _minimap.Texture, new Rect(ux, uy, uvSpan, uvSpan));
+
+                // Clip player arrow and landmarks strictly inside the map viewport.
+                GUI.BeginClip(view);
+                var puv = _minimap.WorldToUV(session.Player.Position.x, session.Player.Position.z);
+                float px = ((puv.x - ux) / uvSpan) * view.width;
+                float py = (1f - ((puv.y - uy) / uvSpan)) * view.height;
+                if (px >= -12f && px <= view.width + 12f && py >= -12f && py <= view.height + 12f)
+                    GUI.Label(new Rect(px - 8f, py - 10f, 24f, 20f), "▲");
+
+                var landmarks = session.WorldMap.Landmarks;
+                for (int i = 0; i < landmarks.Count; ++i)
+                {
+                    var lm = landmarks[i];
+                    var uv = _minimap.WorldToUV(lm.Position.x, lm.Position.z);
+                    float lx = ((uv.x - ux) / uvSpan) * view.width;
+                    float ly = (1f - ((uv.y - uy) / uvSpan)) * view.height;
+                    if (lx >= -10f && lx <= view.width + 10f && ly >= -10f && ly <= view.height + 10f)
+                        GUI.Label(new Rect(lx - 12f, ly - 10f, 120f, 18f), $"• {lm.Name}");
+                }
+                GUI.EndClip();
             }
             else
             {
                 GUI.Label(new Rect(view.x + 8f, view.y + 8f, view.width - 16f, 20f), "지도 데이터 없음");
-            }
-
-            // Draw landmarks projected onto the map view
-            var landmarks = session.WorldMap.Landmarks;
-            for (int i = 0; i < landmarks.Count; ++i)
-            {
-                var lm = landmarks[i];
-                float lx, ly;
-                if (isFullMap && _minimap.HasData)
-                {
-                    var uv = _minimap.WorldToUV(lm.Position.x, lm.Position.z);
-                    lx = view.x + Mathf.Clamp01(uv.x) * view.width;
-                    ly = view.y + (1f - Mathf.Clamp01(uv.y)) * view.height;
-                }
-                else
-                {
-                    var pt = session.MapModel.Project(session.Player.Position, lm.Position, lm.Name);
-                    lx = view.x + pt.X * view.width;
-                    ly = view.y + (1f - pt.Y) * view.height;
-                }
-                GUI.Label(new Rect(lx - 20f, ly - 10f, 110f, 18f), $"• {lm.Name}");
             }
         }
 

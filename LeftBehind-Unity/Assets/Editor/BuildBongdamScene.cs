@@ -40,6 +40,17 @@ public static class BuildBongdamScene
     [MenuItem("LeftBehind/Build Bongdam OSM Blockout Scene")]
     public static void Build()
     {
+        BuildInternal(includeStarterCharacter: false);
+    }
+
+    [MenuItem("LeftBehind/Build Bongdam OSM Blockout Scene (With Starter Assets)")]
+    public static void BuildWithStarterAssets()
+    {
+        BuildInternal(includeStarterCharacter: true);
+    }
+
+    private static void BuildInternal(bool includeStarterCharacter)
+    {
         if (!File.Exists(DataPath))
             throw new FileNotFoundException("Bongdam OSM blockout JSON missing: " + DataPath);
 
@@ -125,6 +136,8 @@ public static class BuildBongdamScene
         camGo.transform.localPosition = new Vector3(0f, 2.2f, -4.5f);
         camGo.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
 
+        bool attachedStarter = includeStarterCharacter && StarterCharacterUtility.AttachIfAvailable(playerGo);
+
         CreatePickup(session, "Pickup_ScrapWood", "ScrapWood", 6, new Vector3(2.2f, 0.5f, 2f), new Color(0.55f, 0.35f, 0.2f));
         CreatePickup(session, "Pickup_Rice", "Rice", 4, new Vector3(-2.0f, 0.5f, 2f), new Color(0.9f, 0.9f, 0.75f));
         CreateProp<LockerAdapter>(session, "HomeLocker", new Vector3(3.5f, 0.75f, 0f), new Vector3(0.8f, 1.5f, 0.8f), new Color(0.3f, 0.4f, 0.55f));
@@ -143,7 +156,7 @@ public static class BuildBongdamScene
             throw new Exception("Failed to save scene: " + ScenePath);
 
         AssetDatabase.Refresh();
-        Debug.Log($"BONGDAM SCENE BUILT {ScenePath} (buildings={data.buildings.Length}, roads={data.roads.Length}) {Application.unityVersion}");
+        Debug.Log($"BONGDAM SCENE BUILT {ScenePath} (buildings={data.buildings.Length}, roads={data.roads.Length}, starter={(attachedStarter ? "yes" : "no")}) {Application.unityVersion}");
     }
 
     private static Material CreateMat(string name, Color color)
