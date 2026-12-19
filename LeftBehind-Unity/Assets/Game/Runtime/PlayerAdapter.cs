@@ -13,6 +13,7 @@ namespace LeftBehind.Runtime
         public float defaultPitchDegrees = 14f;
 
         private Transform _camTransform;
+        private float _footOffset;
         private static readonly int AnimSpeed = Animator.StringToHash("Speed");
         private static readonly int AnimMotionSpeed = Animator.StringToHash("MotionSpeed");
         private static readonly int AnimGrounded = Animator.StringToHash("Grounded");
@@ -55,6 +56,8 @@ namespace LeftBehind.Runtime
 
             if (capsuleRenderer != null)
                 capsuleRenderer.enabled = !hasExternalModel;
+
+            _footOffset = hasExternalModel ? 0f : 1.0f;
 
             // If falling back to the centered capsule primitive, keep it standing on ground (y=1).
             if (!hasExternalModel && transform.position.y < 0.5f)
@@ -121,6 +124,7 @@ namespace LeftBehind.Runtime
                 }
             }
 
+            UpdateGroundHeight();
             session.Player.StepVertical(Time.deltaTime);
 
             Vec3 pos = session.Player.Position;
@@ -150,6 +154,34 @@ namespace LeftBehind.Runtime
                 characterAnimator.SetBool(AnimJump, jumpingUp);
                 characterAnimator.SetBool(AnimFreeFall, freeFall);
             }
+        }
+
+        // Tracks floor slabs and stair ramps beneath the player so multi-floor apartments work smoothly.
+        private void UpdateGroundHeight()
+        {
+            Vec3 pos = session.Player.Position;
+            float footY = pos.y - _footOffset;
+            const float stepUpAllowance = 0.9f;
+            Vector3 origin = new Vector3(pos.x, footY + stepUpAllowance, pos.z);
+
+            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.NegativeInfinity;
+            bool found = false;
+            for (int i = 0; i < hits.Length; ++i)
+            {
+                var h = hits[i];
+                if (h.collider == null || h.collider.transform == transform || h.collider.transform.IsChildOf(transform))
+                    continue;
+                if (h.normal.y < 0.35f)
+                    continue;
+                if (h.point.y <= footY + stepUpAllowance && h.point.y > bestY)
+                {
+                    bestY = h.point.y;
+                    found = true;
+                }
+            }
+
+            session.Player.GroundY = found ? (bestY + _footOffset) : _footOffset;
         }
     }
 }

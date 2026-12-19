@@ -15,9 +15,11 @@ namespace LeftBehind.Runtime
         [Serializable]
         private sealed class MapData { public float sizeM; public BuildingEntry[] buildings; public RoadEntry[] roads; }
 
+        public const float MapScale = 0.5f;
+
         private MapData _data;
         private Texture2D _texture;
-        private float _halfSpanM = 500f;
+        private float _halfSpanM = 500f * MapScale;
         private bool _triedLoad;
 
         public bool HasData => _texture != null && _data != null;
@@ -40,7 +42,7 @@ namespace LeftBehind.Runtime
                 if (_data == null || _data.buildings == null || _data.roads == null)
                     return;
 
-                _halfSpanM = (_data.sizeM > 10f ? _data.sizeM : 1000f) * 0.5f;
+                _halfSpanM = (_data.sizeM > 10f ? _data.sizeM : 1000f) * 0.5f * MapScale;
                 const int texSize = 512;
                 _texture = new Texture2D(texSize, texSize, TextureFormat.RGBA32, false)
                 {
@@ -64,14 +66,15 @@ namespace LeftBehind.Runtime
                     float rad = -r.yaw * Mathf.Deg2Rad;
                     float cos = Mathf.Cos(rad);
                     float sin = Mathf.Sin(rad);
-                    float halfLen = r.len * 0.5f;
-                    int steps = Mathf.Max(2, Mathf.CeilToInt(r.len / 2f));
-                    int brush = Mathf.Max(1, Mathf.RoundToInt((r.w / (_halfSpanM * 2f)) * texSize * 0.5f));
+                    float scaledLen = r.len * MapScale;
+                    float halfLen = scaledLen * 0.5f;
+                    int steps = Mathf.Max(2, Mathf.CeilToInt(scaledLen / 2f));
+                    int brush = Mathf.Max(1, Mathf.RoundToInt(((r.w * MapScale) / (_halfSpanM * 2f)) * texSize * 0.5f));
                     for (int s = 0; s <= steps; ++s)
                     {
                         float t = ((float)s / steps - 0.5f) * 2f * halfLen;
-                        float wx = r.x + cos * t;
-                        float wz = r.z + sin * t;
+                        float wx = r.x * MapScale + cos * t;
+                        float wz = r.z * MapScale + sin * t;
                         DrawDot(pixels, texSize, wx, wz, brush, roadCol);
                     }
                 }
@@ -80,7 +83,11 @@ namespace LeftBehind.Runtime
                 for (int i = 0; i < _data.buildings.Length; ++i)
                 {
                     var b = _data.buildings[i];
-                    DrawRect(pixels, texSize, b.x - b.w * 0.5f, b.z - b.d * 0.5f, b.x + b.w * 0.5f, b.z + b.d * 0.5f,
+                    float bx = b.x * MapScale;
+                    float bz = b.z * MapScale;
+                    float bw = b.w * MapScale;
+                    float bd = b.d * MapScale;
+                    DrawRect(pixels, texSize, bx - bw * 0.5f, bz - bd * 0.5f, bx + bw * 0.5f, bz + bd * 0.5f,
                         b.isLandmark ? landmarkCol : bldgCol);
                 }
 

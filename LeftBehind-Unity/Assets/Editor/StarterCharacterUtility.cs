@@ -8,7 +8,7 @@ public static class StarterCharacterUtility
     public const string ArmaturePath = "Assets/Starter Assets/Runtime/ThirdPersonController/Character/Models/Armature.fbx";
     public const string ControllerPath = "Assets/Starter Assets/Runtime/ThirdPersonController/Character/Animations/StarterAssetsThirdPerson.controller";
 
-    public static bool AttachIfAvailable(GameObject playerGo)
+    public static bool AttachIfAvailable(GameObject playerGo, bool preservePosition = false)
     {
         if (playerGo == null)
             return false;
@@ -22,7 +22,8 @@ public static class StarterCharacterUtility
         if (existing != null)
             Object.DestroyImmediate(existing.gameObject);
 
-        playerGo.transform.position = Vector3.zero;
+        if (!preservePosition)
+            playerGo.transform.position = Vector3.zero;
         var capsuleRenderer = playerGo.GetComponent<MeshRenderer>();
         if (capsuleRenderer != null)
             capsuleRenderer.enabled = false;
@@ -70,7 +71,7 @@ public static class StarterCharacterUtility
             return;
         }
 
-        if (AttachIfAvailable(playerGo))
+        if (AttachIfAvailable(playerGo, preservePosition: true))
         {
             EditorSceneManager.MarkSceneDirty(playerGo.scene);
             Debug.Log("Starter character attached to Player in " + playerGo.scene.path);

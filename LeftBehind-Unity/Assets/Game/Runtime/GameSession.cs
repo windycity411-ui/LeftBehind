@@ -104,6 +104,7 @@ namespace LeftBehind.Runtime
             if (!hasStation) Exploration.RegisterRegion("station", 4.5f, discovered: false);
             if (!hasMarket) Exploration.RegisterRegion("market", 6.0f, discovered: false);
 
+            Quests.RegisterQuest("q_moms_diary", "엄마의 일기장 찾기", QuestStatus.Active);
             Quests.RegisterQuest("q_restore_power", "거점 전력 복구", QuestStatus.Active);
             Quests.RegisterQuest("q_build_wall", "거점 방어벽 건설", QuestStatus.Active);
             Quests.RegisterQuest("q_discover_station", "인근 역 탐사", QuestStatus.Active);

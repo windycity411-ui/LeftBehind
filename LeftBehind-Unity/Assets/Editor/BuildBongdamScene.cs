@@ -12,6 +12,16 @@ public static class BuildBongdamScene
     public const string DataPath = "Assets/Game/World/bongdam_blockout.json";
     public const string ScenePath = "Assets/Scenes/LB_Bongdam_Blockout.unity";
 
+    // Map & building standard specs
+    public const float MapScale = 0.5f;             // 전체 맵 축소 비율 (1000m -> 500m)
+    public const float FloorHeight = 3.2f;          // 층고 3.2m
+    public const int ApartmentMaxFloors = 4;        // 아파트 최대 4층 (12.8m)
+    public const int CommercialMaxFloors = 2;       // 상가 최대 2층 (6.4m)
+    public const float ApartmentRoomSize = 8.0f;    // 아파트 룸 가로/세로 8m x 8m
+    public const float CommercialRoomSize = 16.0f;  // 상가 룸 가로/세로 = 아파트의 2배 (16m x 16m)
+    public const float StairwellWidth = 4.0f;       // 계단실 폭 4m
+    public const string Building202Id = "626597540";
+
     [Serializable]
     private sealed class BuildingEntry
     {
@@ -61,14 +71,13 @@ public static class BuildBongdamScene
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        // Ground covering 1000m x 1000m Bongdam blockout area
-        float size = data.sizeM > 10f ? data.sizeM : 1000f;
+        // Scaled ground (1000m * MapScale = 500m x 500m)
+        float size = (data.sizeM > 10f ? data.sizeM : 1000f) * MapScale;
         var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
         ground.name = "Ground_Bongdam";
         ground.transform.position = Vector3.zero;
         ground.transform.localScale = new Vector3(size / 10f, 1f, size / 10f);
-        var groundMat = CreateMat("Bongdam_Ground", new Color(0.28f, 0.30f, 0.27f));
-        ground.GetComponent<Renderer>().sharedMaterial = groundMat;
+        ground.GetComponent<Renderer>().sharedMaterial = CreateMat("Bongdam_Ground", new Color(0.28f, 0.30f, 0.27f));
 
         var lightGo = new GameObject("Directional Light");
         var light = lightGo.AddComponent<Light>();
@@ -76,12 +85,12 @@ public static class BuildBongdamScene
         light.intensity = 1.2f;
         lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
 
-        // Materials (shared across generated objects for fast rendering)
         var roadMat = CreateMat("Bongdam_Road", new Color(0.16f, 0.16f, 0.18f));
-        var bldgMat = CreateMat("Bongdam_Building", new Color(0.68f, 0.67f, 0.65f));
+        var aptMat = CreateMat("Bongdam_Apartment", new Color(0.72f, 0.70f, 0.66f));
+        var shopMat = CreateMat("Bongdam_Commercial", new Color(0.62f, 0.66f, 0.70f));
         var landmarkMat = CreateMat("Bongdam_Landmark", new Color(0.85f, 0.58f, 0.25f));
 
-        // Roads
+        // Roads (scaled by MapScale)
         var roadsRoot = new GameObject("OSM_Roads");
         for (int i = 0; i < data.roads.Length; ++i)
         {
@@ -89,43 +98,74 @@ public static class BuildBongdamScene
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "Road_" + i;
             go.transform.SetParent(roadsRoot.transform, false);
-            go.transform.position = new Vector3(r.x, 0.02f, r.z);
+            go.transform.position = new Vector3(r.x * MapScale, 0.02f, r.z * MapScale);
             go.transform.rotation = Quaternion.Euler(0f, r.yaw, 0f);
-            go.transform.localScale = new Vector3(r.len, 0.04f, r.w);
+            go.transform.localScale = new Vector3(r.len * MapScale, 0.04f, Mathf.Max(1.0f, r.w * MapScale));
             go.GetComponent<Renderer>().sharedMaterial = roadMat;
             UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
         }
 
-        // Buildings
+        // Buildings (scaled positions & footprints; heights capped to 4F apt / 2F commercial)
         var bldgsRoot = new GameObject("OSM_Buildings");
         Vector3 landmarkPos = Vector3.zero;
+        Vector3 home202Center = Vector3.zero;
+        bool has202 = false;
+
+        float aptMaxH = ApartmentMaxFloors * FloorHeight;     // 12.8m
+        float shopMaxH = CommercialMaxFloors * FloorHeight;    // 6.4m
+
         for (int i = 0; i < data.buildings.Length; ++i)
         {
             var b = data.buildings[i];
+            float bx = b.x * MapScale;
+            float bz = b.z * MapScale;
+
+            if (b.id == Building202Id || b.name == "202동")
+            {
+                home202Center = new Vector3(bx, 0f, bz);
+                has202 = true;
+                continue; // Built as enterable 4-floor prototype below
+            }
+
+            bool isApartment = !string.IsNullOrEmpty(b.name) && b.name.EndsWith("동", StringComparison.Ordinal);
+            float bw = Mathf.Max(isApartment ? ApartmentRoomSize : CommercialRoomSize * 0.5f, b.w * MapScale);
+            float bd = Mathf.Max(isApartment ? ApartmentRoomSize : CommercialRoomSize * 0.5f, b.d * MapScale);
+            float bh = isApartment ? Mathf.Min(b.h, aptMaxH) : Mathf.Min(b.h, shopMaxH);
+            bh = Mathf.Max(FloorHeight, bh);
+
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = b.isLandmark ? "Building_UrbanCenterPlaza" : ("Building_" + b.id);
+            go.name = b.isLandmark ? "Building_UrbanCenterPlaza" : (string.IsNullOrEmpty(b.name) ? ("Building_" + b.id) : ($"Building_{b.name}_{b.id}"));
             go.transform.SetParent(bldgsRoot.transform, false);
-            go.transform.position = new Vector3(b.x, b.h * 0.5f, b.z);
-            go.transform.localScale = new Vector3(b.w, b.h, b.d);
-            go.GetComponent<Renderer>().sharedMaterial = b.isLandmark ? landmarkMat : bldgMat;
+            go.transform.position = new Vector3(bx, bh * 0.5f, bz);
+            go.transform.localScale = new Vector3(bw, bh, bd);
+            go.GetComponent<Renderer>().sharedMaterial = b.isLandmark ? landmarkMat : (isApartment ? aptMat : shopMat);
+
             if (b.isLandmark)
-                landmarkPos = new Vector3(b.x, 0f, b.z);
+                landmarkPos = new Vector3(bx, 0f, bz);
         }
 
-        // Session, HUD, Player & interactables near origin
+        // Build enterable 4-floor prototype for 202동
+        if (!has202)
+            home202Center = Vector3.zero;
+        BuildApartment202Prototype(bldgsRoot.transform, home202Center);
+
+        // Session & HUD
         var sessionGo = new GameObject("GameSession");
         var session = sessionGo.AddComponent<GameSession>();
         session.mapName = "LB_Bongdam_Blockout";
         session.EnsureInitialized();
+        session.WorldMap.Landmarks.Add(new MapLandmark("home202", "202동 (거점)", new Vec3(home202Center.x, 0f, home202Center.z)));
         if (landmarkPos != Vector3.zero)
             session.WorldMap.Landmarks.Add(new MapLandmark("plaza", "어반센터프라자", new Vec3(landmarkPos.x, 0f, landmarkPos.z)));
 
         var hud = sessionGo.AddComponent<BasicHudOverlay>();
         hud.session = session;
 
+        // Player spawns on 202동 2층 (y = FloorHeight = 3.2m)
+        float floor2Y = FloorHeight;
         var playerGo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         playerGo.name = "Player";
-        playerGo.transform.position = new Vector3(0f, 1f, 0f);
+        playerGo.transform.position = home202Center + new Vector3(0f, includeStarterCharacter ? floor2Y : (floor2Y + 1.0f), -0.5f);
         var playerAdapter = playerGo.AddComponent<PlayerAdapter>();
         playerAdapter.session = session;
 
@@ -136,16 +176,25 @@ public static class BuildBongdamScene
         camGo.transform.localPosition = new Vector3(0f, 2.2f, -4.5f);
         camGo.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
 
-        bool attachedStarter = includeStarterCharacter && StarterCharacterUtility.AttachIfAvailable(playerGo);
+        bool attachedStarter = includeStarterCharacter && StarterCharacterUtility.AttachIfAvailable(playerGo, preservePosition: true);
 
-        CreatePickup(session, "Pickup_ScrapWood", "ScrapWood", 6, new Vector3(2.2f, 0.5f, 2f), new Color(0.55f, 0.35f, 0.2f));
-        CreatePickup(session, "Pickup_Rice", "Rice", 4, new Vector3(-2.0f, 0.5f, 2f), new Color(0.9f, 0.9f, 0.75f));
-        CreateProp<LockerAdapter>(session, "HomeLocker", new Vector3(3.5f, 0.75f, 0f), new Vector3(0.8f, 1.5f, 0.8f), new Color(0.3f, 0.4f, 0.55f));
-        CreateProp<CropPlotAdapter>(session, "CropPlot_01", new Vector3(0f, 0.15f, 4.0f), new Vector3(1.5f, 0.3f, 1.5f), new Color(0.35f, 0.22f, 0.1f));
-        CreateProp<WorkbenchAdapter>(session, "Workbench", new Vector3(-3.0f, 0.5f, 0f), new Vector3(1.4f, 1.0f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
-        CreateProp<CooktopAdapter>(session, "Cooktop", new Vector3(-3.0f, 0.4f, -2.5f), new Vector3(1.0f, 0.8f, 0.8f), new Color(0.75f, 0.3f, 0.2f));
-        CreateProp<GeneratorAdapter>(session, "Generator_Main", new Vector3(3.5f, 0.5f, -2.5f), new Vector3(1.0f, 0.9f, 0.7f), new Color(0.25f, 0.5f, 0.3f));
-        var sw = CreateProp<PowerSwitchAdapter>(session, "PowerSwitch_Lobby", new Vector3(-1.8f, 1.0f, -3.5f), new Vector3(0.5f, 0.8f, 0.3f), new Color(0.85f, 0.75f, 0.2f));
+        // 202동 2층 base props + initial quest item "엄마의 일기장"
+        Vector3 f2Base = home202Center + new Vector3(0f, floor2Y, 0f);
+        var diary = CreateProp<QuestItemAdapter>(session, "MomsDiary", f2Base + new Vector3(-2.6f, 0.35f, 2.2f), new Vector3(0.45f, 0.12f, 0.35f), new Color(0.92f, 0.80f, 0.38f));
+        diary.displayName = "엄마의 일기장";
+        diary.questId = "q_moms_diary";
+
+        CreateProp<LockerAdapter>(session, "HomeLocker", f2Base + new Vector3(2.8f, 0.75f, 2.8f), new Vector3(0.8f, 1.5f, 0.8f), new Color(0.3f, 0.4f, 0.55f));
+        CreateProp<WorkbenchAdapter>(session, "Workbench", f2Base + new Vector3(-2.8f, 0.5f, -0.5f), new Vector3(1.4f, 1.0f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
+        CreateProp<CooktopAdapter>(session, "Cooktop", f2Base + new Vector3(-2.8f, 0.4f, -2.5f), new Vector3(1.0f, 0.8f, 0.8f), new Color(0.75f, 0.3f, 0.2f));
+
+        // 1층 앞마당 props (outside 202동 south entrance)
+        Vector3 yardBase = home202Center + new Vector3(0f, 0f, -7.5f);
+        CreatePickup(session, "Pickup_ScrapWood", "ScrapWood", 6, yardBase + new Vector3(2.2f, 0.3f, 0f), new Color(0.55f, 0.35f, 0.2f));
+        CreatePickup(session, "Pickup_Rice", "Rice", 4, yardBase + new Vector3(-2.0f, 0.3f, 0f), new Color(0.9f, 0.9f, 0.75f));
+        CreateProp<CropPlotAdapter>(session, "CropPlot_01", yardBase + new Vector3(0f, 0.15f, -2.0f), new Vector3(1.5f, 0.3f, 1.5f), new Color(0.35f, 0.22f, 0.1f));
+        CreateProp<GeneratorAdapter>(session, "Generator_Main", yardBase + new Vector3(4.0f, 0.45f, 1.0f), new Vector3(1.0f, 0.9f, 0.7f), new Color(0.25f, 0.5f, 0.3f));
+        var sw = CreateProp<PowerSwitchAdapter>(session, "PowerSwitch_Lobby", f2Base + new Vector3(2.8f, 1.0f, -2.8f), new Vector3(0.5f, 0.8f, 0.3f), new Color(0.85f, 0.75f, 0.2f));
         sw.regionId = "lobby";
 
         string dir = Path.GetDirectoryName(ScenePath);
@@ -156,14 +205,126 @@ public static class BuildBongdamScene
             throw new Exception("Failed to save scene: " + ScenePath);
 
         AssetDatabase.Refresh();
-        Debug.Log($"BONGDAM SCENE BUILT {ScenePath} (buildings={data.buildings.Length}, roads={data.roads.Length}, starter={(attachedStarter ? "yes" : "no")}) {Application.unityVersion}");
+        Debug.Log($"BONGDAM SCENE BUILT {ScenePath} (scale={MapScale}, aptMaxF={ApartmentMaxFloors}, shopMaxF={CommercialMaxFloors}, room={ApartmentRoomSize}m/{CommercialRoomSize}m, starter={(attachedStarter ? "yes" : "no")}) {Application.unityVersion}");
+    }
+
+    // Enterable 4-floor apartment prototype for 202동:
+    // Room = 8m x 8m (x: -4..+4, z: -4..+4), Stairwell = 4m x 8m (x: +4..+8, z: -4..+4), FloorHeight = 3.2m
+    private static void BuildApartment202Prototype(Transform parent, Vector3 origin)
+    {
+        var root = new GameObject("Building_202_Prototype");
+        root.transform.SetParent(parent, false);
+        root.transform.position = origin;
+
+        var floorMat = CreateMat("Apt202_Floor", new Color(0.76f, 0.73f, 0.67f));
+        var wallMat = CreateMat("Apt202_Wall", new Color(0.84f, 0.82f, 0.77f));
+        var stairMat = CreateMat("Apt202_Stair", new Color(0.52f, 0.55f, 0.58f));
+        var roofMat = CreateMat("Apt202_Roof", new Color(0.45f, 0.46f, 0.48f));
+
+        float halfRoom = ApartmentRoomSize * 0.5f;   // 4.0m
+        float slabThick = 0.2f;
+        float wallThick = 0.25f;
+        float wallH = FloorHeight - slabThick;
+
+        for (int f = 0; f < ApartmentMaxFloors; ++f)
+        {
+            float topY = f * FloorHeight;
+            float slabCenterY = topY - slabThick * 0.5f;
+            var floorGo = new GameObject($"Floor_{f + 1}F");
+            floorGo.transform.SetParent(root.transform, false);
+
+            // Room floor slab (8m x 8m, centered at x=0, z=0)
+            MakeBox(floorGo.transform, "RoomSlab", new Vector3(0f, slabCenterY, 0f),
+                new Vector3(ApartmentRoomSize, slabThick, ApartmentRoomSize), floorMat);
+
+            // Stairwell layout: hallway walkway (x: 4.0..5.6) runs full depth so every floor connects smoothly
+            // between the room doorway, south landing (stair start), and north landing (stair end).
+            float hallWidth = 1.6f;
+            float stairWidth = StairwellWidth - hallWidth;            // 2.4m
+            float hallCenterX = halfRoom + hallWidth * 0.5f;          // 4.8m
+            float stairCenterX = halfRoom + hallWidth + stairWidth * 0.5f; // 6.8m
+
+            MakeBox(floorGo.transform, "StairHallway", new Vector3(hallCenterX, slabCenterY, 0f),
+                new Vector3(hallWidth, slabThick, ApartmentRoomSize), floorMat);
+            MakeBox(floorGo.transform, "StairLanding_South", new Vector3(stairCenterX, slabCenterY, -2.75f),
+                new Vector3(stairWidth, slabThick, 2.5f), floorMat);
+            if (f == 0)
+            {
+                MakeBox(floorGo.transform, "StairLanding_North", new Vector3(stairCenterX, slabCenterY, 1.25f),
+                    new Vector3(stairWidth, slabThick, 5.5f), floorMat);
+            }
+            else
+            {
+                MakeBox(floorGo.transform, "StairLanding_North", new Vector3(stairCenterX, slabCenterY, 2.75f),
+                    new Vector3(stairWidth, slabThick, 2.5f), floorMat);
+            }
+
+            float wallMidY = topY + wallH * 0.5f;
+            // West wall (solid)
+            MakeBox(floorGo.transform, "Wall_West", new Vector3(-halfRoom, wallMidY, 0f),
+                new Vector3(wallThick, wallH, ApartmentRoomSize), wallMat);
+            // North wall (solid)
+            MakeBox(floorGo.transform, "Wall_North", new Vector3(StairwellWidth * 0.5f, wallMidY, halfRoom),
+                new Vector3(ApartmentRoomSize + StairwellWidth, wallH, wallThick), wallMat);
+            // East outer stairwell wall (solid)
+            MakeBox(floorGo.transform, "Wall_East", new Vector3(halfRoom + StairwellWidth, wallMidY, 0f),
+                new Vector3(wallThick, wallH, ApartmentRoomSize), wallMat);
+
+            // South wall: leave front entrance open on 1F
+            if (f == 0)
+            {
+                MakeBox(floorGo.transform, "Wall_South_Left", new Vector3(-2.4f, wallMidY, -halfRoom),
+                    new Vector3(3.2f, wallH, wallThick), wallMat);
+                MakeBox(floorGo.transform, "Wall_South_Right", new Vector3(4.5f, wallMidY, -halfRoom),
+                    new Vector3(7.0f, wallH, wallThick), wallMat);
+            }
+            else
+            {
+                // Low safety parapet on upper floors so third-person camera stays unobstructed
+                MakeBox(floorGo.transform, "Parapet_South", new Vector3(StairwellWidth * 0.5f, topY + 0.55f, -halfRoom),
+                    new Vector3(ApartmentRoomSize + StairwellWidth, 1.1f, wallThick), wallMat);
+            }
+
+            // Partition wall between Room and Stairwell (x=+4.0), with doorway near south landing
+            MakeBox(floorGo.transform, "Wall_RoomDivider_North", new Vector3(halfRoom, wallMidY, 1.4f),
+                new Vector3(wallThick, wallH, 5.2f), wallMat);
+
+            // Walkable sloped stair ramp connecting f -> f+1 inside stairwell
+            if (f < ApartmentMaxFloors - 1)
+            {
+                Vector3 stairStart = new Vector3(stairCenterX, f * FloorHeight, -1.5f);
+                Vector3 stairEnd = new Vector3(stairCenterX, (f + 1) * FloorHeight, 2.0f);
+                Vector3 mid = (stairStart + stairEnd) * 0.5f;
+                Vector3 delta = stairEnd - stairStart;
+                float length = delta.magnitude;
+                float angleX = -Mathf.Atan2(delta.y, delta.z) * Mathf.Rad2Deg;
+
+                var ramp = MakeBox(floorGo.transform, $"StairRamp_{f + 1}to{f + 2}F", mid - new Vector3(0f, 0.1f, 0f),
+                    new Vector3(stairWidth - 0.15f, 0.2f, length), stairMat);
+                ramp.transform.localRotation = Quaternion.Euler(angleX, 0f, 0f);
+            }
+        }
+
+        // Roof cap above 4F
+        MakeBox(root.transform, "Roof", new Vector3(StairwellWidth * 0.5f, ApartmentMaxFloors * FloorHeight + 0.1f, 0f),
+            new Vector3(ApartmentRoomSize + StairwellWidth + 0.4f, 0.2f, ApartmentRoomSize + 0.4f), roofMat);
+    }
+
+    private static GameObject MakeBox(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+        return go;
     }
 
     private static Material CreateMat(string name, Color color)
     {
         var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        var mat = new Material(shader) { name = name, color = color };
-        return mat;
+        return new Material(shader) { name = name, color = color };
     }
 
     private static void CreatePickup(GameSession session, string name, string itemId, int count, Vector3 pos, Color color)
