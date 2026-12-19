@@ -11,6 +11,7 @@
     <Compile Remove="VerifyAll.cs"/>
     <Compile Remove="VerifyU2Runtime.cs"/>
     <Compile Remove="VerifyU2SceneFull.cs"/>
+    <Compile Remove="VerifyU3ToU6.cs"/>
     <Compile Include="../Assets/Game/**/*.cs"/>
     <Compile Remove="../Assets/Game/Runtime/**/*.cs"/>
     <Compile Remove="Program.cs" Condition="'$(TargetFramework)'=='netstandard2.1'"/>

@@ -1,5 +1,6 @@
 using UnityEngine;
 using LeftBehind.Core;
+using LeftBehind.World;
 
 namespace LeftBehind.Runtime
 {
@@ -49,6 +50,27 @@ namespace LeftBehind.Runtime
             CreateProp<WorkbenchAdapter>(session, "Workbench", new Vector3(-3.0f, 0.5f, 0f), new Vector3(1.4f, 1.0f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
             CreateProp<CooktopAdapter>(session, "Cooktop", new Vector3(-3.0f, 0.4f, -2.5f), new Vector3(1.0f, 0.8f, 0.8f), new Color(0.75f, 0.3f, 0.2f));
             CreateProp<GeneratorAdapter>(session, "Generator_Main", new Vector3(3.5f, 0.5f, -2.5f), new Vector3(1.0f, 0.9f, 0.7f), new Color(0.25f, 0.5f, 0.3f));
+
+            // U3: Temporary building entrance, floor/home travel portals (Lobby <-> 202 <-> Outside).
+            var toLobby = CreateProp<DoorPortalAdapter>(session, "Portal_ToLobby", new Vector3(0f, 1.0f, -4.5f), new Vector3(1.2f, 2.0f, 0.3f), new Color(0.2f, 0.45f, 0.75f));
+            toLobby.label = "로비 진입";
+            toLobby.destination = new Vector3(0f, 1f, -14f);
+            toLobby.targetHomeWay = HomeEntrance.Lobby;
+
+            var to202 = CreateProp<DoorPortalAdapter>(session, "Portal_To202", new Vector3(0f, 1.0f, -16.5f), new Vector3(1.2f, 2.0f, 0.3f), new Color(0.45f, 0.35f, 0.75f));
+            to202.label = "202호 이동 (2층)";
+            to202.destination = new Vector3(0f, 4f, -14f);
+            to202.targetHomeWay = HomeEntrance.Home202;
+
+            var toOutside = CreateProp<DoorPortalAdapter>(session, "Portal_ToOutside", new Vector3(2.2f, 1.0f, -14f), new Vector3(1.2f, 2.0f, 0.3f), new Color(0.35f, 0.65f, 0.45f));
+            toOutside.label = "야외 귀환";
+            toOutside.destination = new Vector3(0f, 1f, -2.5f);
+            toOutside.targetHomeWay = HomeEntrance.Outside;
+
+            var backFrom202 = CreateProp<DoorPortalAdapter>(session, "Portal_202ToOutside", new Vector3(2.2f, 4.0f, -14f), new Vector3(1.2f, 2.0f, 0.3f), new Color(0.35f, 0.65f, 0.45f));
+            backFrom202.label = "야외 귀환";
+            backFrom202.destination = new Vector3(0f, 1f, -2.5f);
+            backFrom202.targetHomeWay = HomeEntrance.Outside;
 
             if (seedStarterData)
             {

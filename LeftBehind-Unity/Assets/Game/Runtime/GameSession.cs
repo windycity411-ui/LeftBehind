@@ -76,6 +76,7 @@ namespace LeftBehind.Runtime
             Player = new PlayerStateService();
             Interaction = new InteractionService();
             WorldMap = new WorldMapService { ActiveMapName = mapName };
+            ConfigureDefaultWorldZones();
             HudModel = new HudViewModel();
             MapModel = new MapViewModel();
 
@@ -222,6 +223,18 @@ namespace LeftBehind.Runtime
                 }
             }
             return true;
+        }
+
+        private void ConfigureDefaultWorldZones()
+        {
+            if (WorldMap.Zones.Count > 0)
+                return;
+
+            WorldMap.Zones.Add(new ZoneDef("lobby", "거점 로비", true, new Vec3(-6f, -1f, -20f), new Vec3(6f, 2.5f, -10f)));
+            WorldMap.Zones.Add(new ZoneDef("home202", "202동 202호", true, new Vec3(-6f, 2.5f, -20f), new Vec3(6f, 7f, -10f)));
+            WorldMap.Landmarks.Add(new MapLandmark("home", "거점 입구", new Vec3(0f, 1f, -4.5f)));
+            WorldMap.Landmarks.Add(new MapLandmark("crop", "텃밭", new Vec3(0f, 0.15f, 4f)));
+            WorldMap.Landmarks.Add(new MapLandmark("gen", "발전기", new Vec3(3.5f, 0.5f, -2.5f)));
         }
 
         private void SyncPickupVisuals()

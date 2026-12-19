@@ -8,6 +8,21 @@ using LeftBehind.Survival;
 
 namespace LeftBehind.Save
 {
+    public sealed class UeSaveImportReport
+    {
+        public bool Succeeded;
+        public string Error;
+        public int BagItems;
+        public int LockerItems;
+        public int Skills;
+        public int CropPlots;
+        public int IndoorStock;
+        public int Flags;
+        public int ConsumedActors;
+        public readonly List<string> UnknownItemIds = new List<string>();
+        public readonly List<string> Warnings = new List<string>();
+    }
+
     // Intermediate DTO matching exported UE ULBSaveGame JSON fields for U5 conversion.
     [Serializable]
     public sealed class UeSaveExportDto
@@ -28,19 +43,36 @@ namespace LeftBehind.Save
         public string[] Flags = Array.Empty<string>();
         public string[] ConsumedActors = Array.Empty<string>();
         public IndoorStockEntry[] IndoorRemaining = Array.Empty<IndoorStockEntry>();
+        public string[] UnmappedFields = Array.Empty<string>();
     }
 
     public static class UeSaveImporter
     {
         public static bool TryConvert(UeSaveExportDto source, out SaveGameV2 result, out string error)
         {
+            bool ok = TryConvertWithReport(source, out result, out var report);
+            error = report.Error;
+            return ok;
+        }
+
+        public static bool TryConvertWithReport(UeSaveExportDto source, out SaveGameV2 result, out UeSaveImportReport report)
+        {
             result = null;
-            error = null;
+            report = new UeSaveImportReport();
 
             if (source == null)
             {
-                error = "Source UE save DTO is null.";
+                report.Error = "Source UE save DTO is null.";
                 return false;
+            }
+
+            if (source.UnmappedFields != null)
+            {
+                for (int i = 0; i < source.UnmappedFields.Length; ++i)
+                {
+                    if (!string.IsNullOrEmpty(source.UnmappedFields[i]))
+                        report.Warnings.Add("Unmapped UE field: " + source.UnmappedFields[i]);
+                }
             }
 
             var inv = new InventoryState
@@ -49,15 +81,20 @@ namespace LeftBehind.Save
                 locker = CloneArray(source.HomeLocker)
             };
 
+            CollectUnknownIds(inv.bag, "Bag", report);
+            CollectUnknownIds(inv.locker, "HomeLocker", report);
+
             if (!ItemRules.Valid(inv))
             {
-                error = "Inventory or HomeLocker failed ItemRules.Valid check.";
+                report.Error = "Inventory or HomeLocker failed ItemRules.Valid check.";
                 return false;
             }
 
             var weather = Enum.IsDefined(typeof(WorldWeather), source.Weather)
                 ? (WorldWeather)source.Weather
                 : WorldWeather.Clear;
+            if (!Enum.IsDefined(typeof(WorldWeather), source.Weather))
+                report.Warnings.Add($"Unknown weather value {source.Weather}; defaulted to Clear.");
 
             var flags = FilterNonEmpty(source.Flags);
             var consumed = FilterNonEmpty(source.ConsumedActors);
@@ -66,7 +103,10 @@ namespace LeftBehind.Save
             for (int i = 0; i < indoor.Length; ++i)
             {
                 if (indoor[i].remaining < 0)
+                {
+                    report.Warnings.Add($"Clamped negative indoor stock for {indoor[i].supplyId}.");
                     indoor[i].remaining = 0;
+                }
             }
 
             var plots = CloneArray(source.CropPlots);
@@ -101,7 +141,28 @@ namespace LeftBehind.Save
                 indoorStock = indoor,
                 consumedActors = consumed
             };
+
+            report.Succeeded = true;
+            report.BagItems = inv.bag.Length;
+            report.LockerItems = inv.locker.Length;
+            report.Skills = result.skills.Length;
+            report.CropPlots = result.cropPlots.Length;
+            report.IndoorStock = result.indoorStock.Length;
+            report.Flags = result.clock.flags.Length;
+            report.ConsumedActors = result.consumedActors.Length;
             return true;
+        }
+
+        private static void CollectUnknownIds(ItemStack[] rows, string containerName, UeSaveImportReport report)
+        {
+            if (rows == null)
+                return;
+            for (int i = 0; i < rows.Length; ++i)
+            {
+                string id = rows[i].itemId;
+                if (ItemRules.MaxStack(id) <= 0)
+                    report.UnknownItemIds.Add($"{containerName}[{i}]: {id ?? "<null>"}");
+            }
         }
 
         private static T[] CloneArray<T>(T[] src)

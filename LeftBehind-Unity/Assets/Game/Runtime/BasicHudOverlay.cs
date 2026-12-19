@@ -24,10 +24,15 @@ namespace LeftBehind.Runtime
                 session.Player.Position,
                 target != null ? target.InteractionPrompt : string.Empty);
 
-            GUI.Box(new Rect(12, 12, 340, 96), "LeftBehind (Unity U2)");
-            GUI.Label(new Rect(22, 34, 320, 20), $"{hud.TimeText} · {hud.WeatherText} · {hud.ZoneText}");
-            GUI.Label(new Rect(22, 54, 320, 20), $"포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth} · 난이도 +{hud.DifficultyPenalty}");
-            GUI.Label(new Rect(22, 74, 320, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);
+            GUI.Box(new Rect(12, 12, 360, 114), "LeftBehind (Unity U2~U6)");
+            GUI.Label(new Rect(22, 34, 340, 20), $"{hud.TimeText} · {hud.WeatherText} · {hud.ZoneText}");
+            GUI.Label(new Rect(22, 54, 340, 20), $"포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth} · 난이도 +{hud.DifficultyPenalty}");
+            string powerText = session.BaseResources.HasAnyPower ? "전력 ON" : "전력 OFF";
+            GUI.Label(new Rect(22, 74, 340, 20), $"거점: {session.WorldMap.CurrentHomeWay} · {powerText}");
+            GUI.Label(new Rect(22, 94, 340, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);
+
+            // U4: Live north-up minimap in top-right corner.
+            DrawMinimap(new Rect(Screen.width - 172, 12, 160, 160), "미니맵 (N↑)");
 
             if (session.ShowInventoryPanel)
                 DrawInventoryPanel();
@@ -36,10 +41,32 @@ namespace LeftBehind.Runtime
             if (session.MapModel.IsFullMapOpen)
             {
                 Rect mapRect = new Rect(Screen.width * 0.2f, Screen.height * 0.15f, Screen.width * 0.6f, Screen.height * 0.7f);
-                GUI.Box(mapRect, $"전체 지도 (M / ESC 닫기) · {MapViewModel.Attribution}");
+                DrawMinimap(mapRect, $"전체 지도 (M / ESC 닫기) · {MapViewModel.Attribution}");
                 if (GUI.Button(new Rect(mapRect.xMax - 90, mapRect.y + 6, 80, 22), "닫기 (ESC)"))
                     session.MapModel.IsFullMapOpen = false;
             }
+        }
+
+        private void DrawMinimap(Rect rect, string title)
+        {
+            GUI.Box(rect, title);
+            float pad = 24f;
+            float innerW = rect.width - pad * 2f;
+            float innerH = rect.height - pad * 2f;
+
+            // Draw landmarks projected around player position (north-up).
+            var landmarks = session.WorldMap.Landmarks;
+            for (int i = 0; i < landmarks.Count; ++i)
+            {
+                var lm = landmarks[i];
+                var pt = session.MapModel.Project(session.Player.Position, lm.Position, lm.Name);
+                float px = rect.x + pad + pt.X * innerW;
+                float py = rect.y + pad + (1f - pt.Y) * innerH;
+                GUI.Label(new Rect(px - 24f, py - 10f, 80f, 18f), $"• {lm.Name}");
+            }
+
+            // Player marker centered.
+            GUI.Label(new Rect(rect.x + rect.width * 0.5f - 8f, rect.y + rect.height * 0.5f - 10f, 20f, 20f), "▲");
         }
 
         private void DrawInventoryPanel()
