@@ -42,6 +42,7 @@ public static class VerifyAll
         if (string.IsNullOrEmpty(hud.TimeText)) throw new Exception("HUD failed");
 
         VerifyP8.Run();
+        VerifyP9ToP17.Run();
         Debug.Log("UNITY ALL PASS " + Application.unityVersion);
     }
 }

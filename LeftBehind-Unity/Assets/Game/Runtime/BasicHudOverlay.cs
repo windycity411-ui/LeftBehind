@@ -24,7 +24,7 @@ namespace LeftBehind.Runtime
                 session.Player.Position,
                 target != null ? target.InteractionPrompt : string.Empty);
 
-            GUI.Box(new Rect(12, 12, 360, 114), "LeftBehind (Unity U2~U6)");
+            GUI.Box(new Rect(12, 12, 360, 132), "LeftBehind (Unity P7~P17)");
             int year = CalendarRules.GetYear(session.Clock.Day);
             int seasonDay = CalendarRules.GetDayOfSeason(session.Clock.Day);
             string seasonLabel = FormatSeason(CalendarRules.GetSeason(session.Clock.Day));
@@ -35,7 +35,8 @@ namespace LeftBehind.Runtime
             GUI.Label(new Rect(22, 34, 340, 20), $"{year}년차 {seasonLabel} {seasonDay}일 · {hud.TimeText} · {hud.WeatherText}");
             GUI.Label(new Rect(22, 54, 340, 20), $"{hud.ZoneText} · 포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth}");
             GUI.Label(new Rect(22, 74, 340, 20), $"{session.WorldMap.CurrentHomeWay} · {powerText} · {waterText} · {fridgeText}");
-            GUI.Label(new Rect(22, 94, 340, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);
+            GUI.Label(new Rect(22, 92, 340, 20), $"거점 Lv.{session.Building.BaseExpansionLevel} · NPC {session.Npcs.Capture().Length} · 위기 {session.Crises.ActiveCount} · 유산 {session.Chronicle.LegacyPoints}");
+            GUI.Label(new Rect(22, 110, 340, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);
 
             // U4: Live north-up minimap in top-right corner.
             DrawMinimap(new Rect(Screen.width - 172, 12, 160, 160), "미니맵 (N↑)");

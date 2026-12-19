@@ -44,6 +44,21 @@ namespace LeftBehind.Save
         public IndoorStockEntry[] indoorStock = Array.Empty<IndoorStockEntry>();
         public IndoorStockEntry[] pickupRemaining = Array.Empty<IndoorStockEntry>();
         public BuiltStructureState[] builtStructures = Array.Empty<BuiltStructureState>();
+        public PlacedBuildEntry[] placedBuilds = Array.Empty<PlacedBuildEntry>();
+        public int baseExpansionLevel = 1;
+        public NpcState[] npcs = Array.Empty<NpcState>();
+        public RelationshipEntry[] relationships = Array.Empty<RelationshipEntry>();
+        public BarterOffer[] barterOffers = Array.Empty<BarterOffer>();
+        public RegionDiscoveryEntry[] discoveredRegions = Array.Empty<RegionDiscoveryEntry>();
+        public int activeTransport;
+        public ActiveCrisisEntry[] activeCrises = Array.Empty<ActiveCrisisEntry>();
+        public QuestStateEntry[] quests = Array.Empty<QuestStateEntry>();
+        public string[] unlockedLore = Array.Empty<string>();
+        public CharacterAppearanceState appearance = CharacterAppearanceState.Default;
+        public ChronicleEntry[] chronicle = Array.Empty<ChronicleEntry>();
+        public HallOfFameRecord[] hallOfFame = Array.Empty<HallOfFameRecord>();
+        public bool isRetired;
+        public int legacyPoints;
         public string[] consumedActors = Array.Empty<string>();
     }
 }

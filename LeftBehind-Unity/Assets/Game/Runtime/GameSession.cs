@@ -29,6 +29,15 @@ namespace LeftBehind.Runtime
         public BaseResourceService BaseResources { get; private set; }
         public RegionalGridService Regions { get; private set; }
         public SeasonWeatherService Seasons { get; private set; }
+        public BaseBuildingService Building { get; private set; }
+        public NpcScheduleService Npcs { get; private set; }
+        public RelationshipService Relationships { get; private set; }
+        public EconomyService Economy { get; private set; }
+        public ExplorationService Exploration { get; private set; }
+        public CrisisEventService Crises { get; private set; }
+        public QuestStoryService Quests { get; private set; }
+        public AppearanceService Appearance { get; private set; }
+        public LegacyChronicleService Chronicle { get; private set; }
         public PlayerStateService Player { get; private set; }
         public InteractionService Interaction { get; private set; }
         public WorldMapService WorldMap { get; private set; }
@@ -80,6 +89,15 @@ namespace LeftBehind.Runtime
             Regions = new RegionalGridService();
             ConfigureDefaultRegions();
             Seasons = new SeasonWeatherService();
+            Building = new BaseBuildingService();
+            Npcs = new NpcScheduleService();
+            Relationships = new RelationshipService();
+            Economy = new EconomyService();
+            Exploration = new ExplorationService();
+            Crises = new CrisisEventService();
+            Quests = new QuestStoryService();
+            Appearance = new AppearanceService();
+            Chronicle = new LegacyChronicleService();
             Player = new PlayerStateService();
             Interaction = new InteractionService();
             WorldMap = new WorldMapService { ActiveMapName = mapName };
@@ -154,6 +172,8 @@ namespace LeftBehind.Runtime
 
             Regions.Tick(gameHours, Clock.IsNight, Clock.Weather, id => BaseResources.IsRegionGeneratorRepaired(id));
             Seasons.TickSpoilage(gameHours, season, Regions.HasPower(GetCurrentRegionId()));
+            Npcs.Tick(gameHours, Clock.Hour, Inventory);
+            Crises.Tick(gameHours);
         }
 
         private void Update()
@@ -209,6 +229,21 @@ namespace LeftBehind.Runtime
                 generators = BaseResources.CaptureGenerators(),
                 regions = Regions.Capture(),
                 foodFreshness = Seasons.CaptureFood(),
+                placedBuilds = Building.Capture(),
+                baseExpansionLevel = Building.BaseExpansionLevel,
+                npcs = Npcs.Capture(),
+                relationships = Relationships.Capture(),
+                barterOffers = Economy.Capture(),
+                discoveredRegions = Exploration.Capture(),
+                activeTransport = (int)Exploration.ActiveTransport,
+                activeCrises = Crises.Capture(),
+                quests = Quests.CaptureQuests(),
+                unlockedLore = Quests.CaptureLore(),
+                appearance = Appearance.Capture(),
+                chronicle = Chronicle.CaptureChronicle(),
+                hallOfFame = Chronicle.CaptureHallOfFame(),
+                isRetired = Chronicle.IsRetired,
+                legacyPoints = Chronicle.LegacyPoints,
                 indoorStock = BaseResources.CaptureIndoorStock(),
                 pickupRemaining = pickupStates,
                 consumedActors = Interaction.CaptureConsumed()
@@ -259,6 +294,36 @@ namespace LeftBehind.Runtime
             if (data.foodFreshness != null && !IsValidFoodFreshnessSnapshot(data.foodFreshness))
             {
                 error = "Invalid or duplicate food freshness snapshot.";
+                return false;
+            }
+            if (data.baseExpansionLevel < 0)
+            {
+                error = "Invalid base expansion level.";
+                return false;
+            }
+            if (data.placedBuilds != null && !HasUniqueIds(data.placedBuilds, b => b.stableId))
+            {
+                error = "Invalid or duplicate placed build ID.";
+                return false;
+            }
+            if (data.npcs != null && !HasUniqueIds(data.npcs, n => n.npcId))
+            {
+                error = "Invalid or duplicate NPC ID.";
+                return false;
+            }
+            if (data.activeCrises != null && !HasUniqueIds(data.activeCrises, c => c.eventId))
+            {
+                error = "Invalid or duplicate crisis event ID.";
+                return false;
+            }
+            if (data.quests != null && !HasUniqueIds(data.quests, q => q.questId))
+            {
+                error = "Invalid or duplicate quest ID.";
+                return false;
+            }
+            if (data.legacyPoints < 0)
+            {
+                error = "Invalid negative legacy points.";
                 return false;
             }
             var available = new HashSet<string>(StringComparer.Ordinal);
@@ -342,6 +407,58 @@ namespace LeftBehind.Runtime
                 LastLoadError = "Food freshness restore rejected.";
                 return false;
             }
+            if (!Building.TryRestore(data.placedBuilds ?? Array.Empty<PlacedBuildEntry>(),
+                data.baseExpansionLevel < 1 ? 1 : data.baseExpansionLevel))
+            {
+                LastLoadError = "Base building restore rejected.";
+                return false;
+            }
+            if (!Npcs.TryRestore(data.npcs ?? Array.Empty<NpcState>()))
+            {
+                LastLoadError = "NPC restore rejected.";
+                return false;
+            }
+            if (!Relationships.TryRestore(data.relationships ?? Array.Empty<RelationshipEntry>()))
+            {
+                LastLoadError = "Relationship restore rejected.";
+                return false;
+            }
+            if (!Economy.TryRestore(data.barterOffers ?? Array.Empty<BarterOffer>()))
+            {
+                LastLoadError = "Economy restore rejected.";
+                return false;
+            }
+            if (!Exploration.TryRestore(data.discoveredRegions ?? Array.Empty<RegionDiscoveryEntry>()))
+            {
+                LastLoadError = "Exploration restore rejected.";
+                return false;
+            }
+            Exploration.ActiveTransport = Enum.IsDefined(typeof(TransportKind), data.activeTransport)
+                ? (TransportKind)data.activeTransport
+                : TransportKind.Walk;
+            if (!Crises.TryRestore(data.activeCrises ?? Array.Empty<ActiveCrisisEntry>()))
+            {
+                LastLoadError = "Crisis restore rejected.";
+                return false;
+            }
+            if (!Quests.TryRestore(data.quests ?? Array.Empty<QuestStateEntry>(), data.unlockedLore ?? Array.Empty<string>()))
+            {
+                LastLoadError = "Quest restore rejected.";
+                return false;
+            }
+            var appState = AppearanceService.IsValid(data.appearance)
+                ? data.appearance
+                : CharacterAppearanceState.Default;
+            Appearance.TryRestore(appState);
+            if (!Chronicle.TryRestore(
+                data.chronicle ?? Array.Empty<ChronicleEntry>(),
+                data.hallOfFame ?? Array.Empty<HallOfFameRecord>(),
+                data.isRetired,
+                data.legacyPoints < 0 ? 0 : data.legacyPoints))
+            {
+                LastLoadError = "Chronicle restore rejected.";
+                return false;
+            }
             BaseResources.RestoreIndoorStock(data.indoorStock);
 
             _pickupRemaining.Clear();
@@ -368,6 +485,18 @@ namespace LeftBehind.Runtime
                 plot.Restore(savedPlots.TryGetValue(id, out var saved) ? saved : new CropPlotState(id));
             }
             LastLoadError = string.Empty;
+            return true;
+        }
+
+        private static bool HasUniqueIds<T>(T[] items, Func<T, string> selector)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < items.Length; ++i)
+            {
+                string id = selector(items[i]);
+                if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
+                    return false;
+            }
             return true;
         }
 
