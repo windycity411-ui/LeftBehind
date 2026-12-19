@@ -50,6 +50,8 @@ namespace LeftBehind.Runtime
             CreateProp<WorkbenchAdapter>(session, "Workbench", new Vector3(-3.0f, 0.5f, 0f), new Vector3(1.4f, 1.0f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
             CreateProp<CooktopAdapter>(session, "Cooktop", new Vector3(-3.0f, 0.4f, -2.5f), new Vector3(1.0f, 0.8f, 0.8f), new Color(0.75f, 0.3f, 0.2f));
             CreateProp<GeneratorAdapter>(session, "Generator_Main", new Vector3(3.5f, 0.5f, -2.5f), new Vector3(1.0f, 0.9f, 0.7f), new Color(0.25f, 0.5f, 0.3f));
+            var powerSwitch = CreateProp<PowerSwitchAdapter>(session, "PowerSwitch_Lobby", new Vector3(-1.8f, 1.0f, -14f), new Vector3(0.5f, 0.8f, 0.3f), new Color(0.85f, 0.75f, 0.2f));
+            powerSwitch.regionId = "lobby";
 
             // U3: Temporary building entrance, floor/home travel portals (Lobby <-> 202 <-> Outside).
             var toLobby = CreateProp<DoorPortalAdapter>(session, "Portal_ToLobby", new Vector3(0f, 1.0f, -4.5f), new Vector3(1.2f, 2.0f, 0.3f), new Color(0.2f, 0.45f, 0.75f));

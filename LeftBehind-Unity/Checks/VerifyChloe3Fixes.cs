@@ -74,8 +74,17 @@ public static class VerifyChloe3Fixes
             sFresh.Clock.SetTime(5, 10f);
             sFresh.EvaluateScheduledCrises();
             Check(!sFresh.Regions.HasPower("lobby"), "blackout_d5 cut lobby grid power");
-            Check(sFresh.RestoreRegionGridPower("lobby") && sFresh.Regions.HasPower("lobby"), "restore lobby grid power");
+            var powerSwitch = GameObject.Find("PowerSwitch_Lobby")?.GetComponent<PowerSwitchAdapter>();
+            Check(powerSwitch != null && powerSwitch.TryInteract("player") && sFresh.Regions.HasPower("lobby"),
+                "PowerSwitchAdapter restores lobby grid power");
             Check(sFresh.Crises.ActiveCount == 1, "blackout resolved (only cold snap remains)");
+
+            // Verify ColdSnap can re-trigger on a later cold day after resolving.
+            sFresh.Crises.Tick(10f);
+            Check(sFresh.Crises.ActiveCount == 0, "cold snap resolved after duration");
+            sFresh.Clock.SetTime(6, 10f);
+            sFresh.EvaluateScheduledCrises();
+            Check(sFresh.Crises.ActiveCount == 1, "cold snap re-triggered on day 6");
             Debug.Log("PASS CHLOE3 #3 CRISIS DEDUP & RESOLVE");
 
             // 4. EconomyService._lastRestockDay persists across save/reload (no infinite same-day restock).

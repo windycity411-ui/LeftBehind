@@ -284,13 +284,21 @@ namespace LeftBehind.Runtime
             });
         }
 
-        // P14: Scheduled crisis triggers without stacking duplicates, plus explicit resolution path.
+        // P14: Scheduled crisis triggers without stacking duplicates, allow re-trigger after resolution,
+        // plus explicit grid power switch resolution path.
         public void EvaluateScheduledCrises()
         {
-            if (Clock.Weather == WorldWeather.Cold && !HasActiveCrisis("active_cold_snap"))
-                Crises.Trigger(new ActiveCrisisEntry("active_cold_snap", CrisisKind.ColdSnap, 6f, 2, false, "outdoor"), Regions);
+            if (Clock.Weather == WorldWeather.Cold && !HasActiveCrisisOfKind(CrisisKind.ColdSnap))
+                Crises.Trigger(new ActiveCrisisEntry($"cold_snap_d{Clock.Day}_{Mathf.FloorToInt(Clock.Hour)}", CrisisKind.ColdSnap, 6f, 2, false, "outdoor"), Regions);
             if (Clock.Day >= 5 && Regions.TryGetRegion("lobby", out var lobby) && lobby.gridPowerOn && !HasCrisis("blackout_d5"))
                 Crises.Trigger(new ActiveCrisisEntry("blackout_d5", CrisisKind.Blackout, 0f, 3, false, "lobby"), Regions);
+        }
+
+        private bool HasActiveCrisisOfKind(CrisisKind kind)
+        {
+            foreach (var c in Crises.Capture())
+                if (c.kind == kind && !c.resolved) return true;
+            return false;
         }
 
         public bool RestoreRegionGridPower(string regionId)
