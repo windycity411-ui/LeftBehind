@@ -46,9 +46,30 @@ namespace LeftBehind.Simulation
             }
         }
 
-        public bool TryPlace(PlacedBuildEntry entry, IInventory inventory)
+        public bool CanPlaceAt(PlacedBuildEntry entry, float minSpacing = 0.8f, Func<string, bool> isValidRegion = null)
         {
-            if (inventory == null || string.IsNullOrWhiteSpace(entry.stableId) || _placed.ContainsKey(entry.stableId))
+            if (string.IsNullOrWhiteSpace(entry.stableId) || _placed.ContainsKey(entry.stableId))
+                return false;
+            if (isValidRegion != null && !isValidRegion(entry.regionId))
+                return false;
+
+            float minSqr = minSpacing * minSpacing;
+            foreach (var existing in _placed.Values)
+            {
+                if (!string.Equals(existing.regionId, entry.regionId, StringComparison.Ordinal))
+                    continue;
+                float dx = existing.x - entry.x;
+                float dy = existing.y - entry.y;
+                float dz = existing.z - entry.z;
+                if (dx * dx + dy * dy + dz * dz < minSqr)
+                    return false;
+            }
+            return true;
+        }
+
+        public bool TryPlace(PlacedBuildEntry entry, IInventory inventory, float minSpacing = 0.8f, Func<string, bool> isValidRegion = null)
+        {
+            if (inventory == null || !CanPlaceAt(entry, minSpacing, isValidRegion))
                 return false;
             int cost = GetBuildCostPlanks(entry.kind);
             if (!inventory.TryRemove(Container.Bag, PlankItemId, cost))
