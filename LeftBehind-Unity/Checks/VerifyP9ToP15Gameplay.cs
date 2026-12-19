@@ -42,11 +42,11 @@ public static class VerifyP9ToP15Gameplay
             Check(Mathf.Abs(s.GetFarmerGrowthMultiplier() - 1.2f) < 0.001f, "P10 working farmer boosts crop growth 1.2x");
             Debug.Log("PASS P10 GAMEPLAY");
 
-            // P11: Talk & Gift NPC change affinity (and reject missing NPC / missing item)
+            // P11: Talk & Gift NPC change affinity (and reject missing NPC / non-gift item)
             Check(!s.TalkToNpc("nobody"), "P11 talk to missing NPC rejected");
             Check(s.TalkToNpc("npc_minji"), "P11 talk +5 affinity");
-            Check(s.GiftNpc("npc_minji", "InstantNoodles"), "P11 gift +15 affinity");
-            Check(s.Relationships.Capture()[0].affinity == 20, "P11 total affinity is 20");
+            Check(s.GiftNpc("npc_minji", "InstantNoodles"), "P11 gift InstantNoodles +12 affinity");
+            Check(s.Relationships.Capture()[0].affinity == 17, "P11 total affinity is 17");
             Debug.Log("PASS P11 GAMEPLAY");
 
             // P12: Default barter offers + daily restock cycle
@@ -67,11 +67,12 @@ public static class VerifyP9ToP15Gameplay
             Check(s.Clock.Hour > hourBefore && s.Survival.Hunger < hungerBefore, "P13 travel advances Clock & Survival");
             Debug.Log("PASS P13 GAMEPLAY");
 
-            // P14: Scheduled crisis triggers blackout on day 5 & cold snap on Cold weather
+            // P14: Scheduled crisis triggers blackout on powered lobby (day 5) & single cold snap on Cold weather
+            s.Regions.SetGridPower("lobby", true);
             s.Clock.Weather = WorldWeather.Cold;
             s.Clock.SetTime(5, 10f);
             s.EvaluateScheduledCrises();
-            Check(s.Crises.ActiveCount >= 2 && !s.Regions.HasPower("home202"), "P14 scheduled crises triggered");
+            Check(s.Crises.ActiveCount >= 2 && !s.Regions.HasPower("lobby"), "P14 scheduled crises triggered");
             Debug.Log("PASS P14 GAMEPLAY");
 
             // P15: 3 real starter quests advance & complete from real world state

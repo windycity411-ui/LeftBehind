@@ -51,6 +51,7 @@ namespace LeftBehind.Runtime
         public bool ShowCraftPanel { get; set; }
 
         private readonly List<CropPlotService> _plots = new List<CropPlotService>();
+        private readonly HashSet<string> _rooftopPlotIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _pickupRemaining = new Dictionary<string, int>(StringComparer.Ordinal);
         private bool _initialized;
 
@@ -73,16 +74,34 @@ namespace LeftBehind.Runtime
             Inventory.Add(Container.Bag, "InstantNoodles", 1);
             Inventory.Add(Container.Bag, "Screwdriver", 1);
             Inventory.Add(Container.Bag, "Gasoline", 1);
+            EnsureDefaultContent();
+        }
 
-            // P10: Default community NPC
-            Npcs.Register(new NpcState("npc_minji", "민지", NpcRole.Farmer, hunger: 85f));
-            // P12: Default barter offers
-            Economy.RegisterOffer(new BarterOffer("offer_rice_veg", "Rice", 1, "Vegetables", 2, 3));
-            Economy.RegisterOffer(new BarterOffer("offer_wood_plank", "ScrapWood", 2, "WoodPlank", 2, 3));
-            // P13: Default explorable regions
-            Exploration.RegisterRegion("station", 4.5f, discovered: false);
-            Exploration.RegisterRegion("market", 6.0f, discovered: false);
-            // P15: Default quests (3 real quests)
+        // Chloe #2: Add-if-missing migration so older saves gain default NPC, offers, regions, and quests
+        // without ever overwriting existing entries.
+        public void EnsureDefaultContent()
+        {
+            if (!Npcs.TryGet("npc_minji", out _))
+                Npcs.Register(new NpcState("npc_minji", "민지", NpcRole.Farmer, hunger: 85f));
+
+            bool hasRiceOffer = false, hasWoodOffer = false;
+            foreach (var o in Economy.Capture())
+            {
+                if (o.offerId == "offer_rice_veg") hasRiceOffer = true;
+                if (o.offerId == "offer_wood_plank") hasWoodOffer = true;
+            }
+            if (!hasRiceOffer) Economy.RegisterOffer(new BarterOffer("offer_rice_veg", "Rice", 1, "Vegetables", 2, 3));
+            if (!hasWoodOffer) Economy.RegisterOffer(new BarterOffer("offer_wood_plank", "ScrapWood", 2, "WoodPlank", 2, 3));
+
+            bool hasStation = false, hasMarket = false;
+            foreach (var r in Exploration.Capture())
+            {
+                if (r.regionId == "station") hasStation = true;
+                if (r.regionId == "market") hasMarket = true;
+            }
+            if (!hasStation) Exploration.RegisterRegion("station", 4.5f, discovered: false);
+            if (!hasMarket) Exploration.RegisterRegion("market", 6.0f, discovered: false);
+
             Quests.RegisterQuest("q_restore_power", "거점 전력 복구", QuestStatus.Active);
             Quests.RegisterQuest("q_build_wall", "거점 방어벽 건설", QuestStatus.Active);
             Quests.RegisterQuest("q_discover_station", "인근 역 탐사", QuestStatus.Active);
@@ -202,6 +221,7 @@ namespace LeftBehind.Runtime
                 return false;
 
             linkedPlot = new CropPlotService(stableId);
+            _rooftopPlotIds.Add(stableId);
             RegisterPlot(linkedPlot);
             return true;
         }
@@ -218,21 +238,39 @@ namespace LeftBehind.Runtime
             return 1.0f;
         }
 
-        // P11: Direct NPC interaction paths (Talk / Gift) adjusting relationship affinity.
+        // P11: Daily talk limit (once per day per NPC) + curated gift affinity table.
+        public static int GetGiftAffinity(string itemId)
+        {
+            switch (itemId)
+            {
+                case "CookedRice": return 20;
+                case "NoodleSoup": return 18;
+                case "VeggieSoup": return 18;
+                case "VeggieStew": return 16;
+                case "InstantNoodles": return 12;
+                case "Bandage": return 10;
+                case "Vegetables": return 8;
+                default: return 0; // Non-gift items (ScrapWood, Gasoline, tools, etc.) rejected.
+            }
+        }
+
         public bool TalkToNpc(string npcId)
         {
-            if (!Npcs.TryGet(npcId, out var npc) || !npc.alive)
+            if (!Npcs.TryMarkTalkedToday(npcId, Clock.Day))
                 return false;
             return Relationships.AdjustAffinity("player", npcId, 5);
         }
 
         public bool GiftNpc(string npcId, string itemId)
         {
+            int gain = GetGiftAffinity(itemId);
+            if (gain <= 0)
+                return false;
             if (!Npcs.TryGet(npcId, out var npc) || !npc.alive)
                 return false;
             if (!Inventory.TryRemove(Container.Bag, itemId, 1))
                 return false;
-            return Relationships.AdjustAffinity("player", npcId, 15);
+            return Relationships.AdjustAffinity("player", npcId, gain);
         }
 
         // P13: Travel wired directly to Clock + Survival updates.
@@ -246,13 +284,42 @@ namespace LeftBehind.Runtime
             });
         }
 
-        // P14: Scheduled/condition-based crisis trigger linked to RegionalGridService.
+        // P14: Scheduled crisis triggers without stacking duplicates, plus explicit resolution path.
         public void EvaluateScheduledCrises()
         {
-            if (Clock.Weather == WorldWeather.Cold)
-                Crises.Trigger(new ActiveCrisisEntry($"cold_d{Clock.Day}", CrisisKind.ColdSnap, 6f, 2, false, "outdoor"), Regions);
-            if (Clock.Day >= 5)
-                Crises.Trigger(new ActiveCrisisEntry("blackout_d5", CrisisKind.Blackout, 0f, 3, false, "home202"), Regions);
+            if (Clock.Weather == WorldWeather.Cold && !HasActiveCrisis("active_cold_snap"))
+                Crises.Trigger(new ActiveCrisisEntry("active_cold_snap", CrisisKind.ColdSnap, 6f, 2, false, "outdoor"), Regions);
+            if (Clock.Day >= 5 && Regions.TryGetRegion("lobby", out var lobby) && lobby.gridPowerOn && !HasCrisis("blackout_d5"))
+                Crises.Trigger(new ActiveCrisisEntry("blackout_d5", CrisisKind.Blackout, 0f, 3, false, "lobby"), Regions);
+        }
+
+        public bool RestoreRegionGridPower(string regionId)
+        {
+            if (!Regions.SetGridPower(regionId, true))
+                return false;
+            foreach (var c in Crises.Capture())
+            {
+                if (!c.resolved && c.kind == CrisisKind.Blackout &&
+                    string.Equals(c.regionId, regionId, StringComparison.Ordinal))
+                {
+                    Crises.Resolve(c.eventId, Regions);
+                }
+            }
+            return true;
+        }
+
+        private bool HasActiveCrisis(string eventId)
+        {
+            foreach (var c in Crises.Capture())
+                if (c.eventId == eventId && !c.resolved) return true;
+            return false;
+        }
+
+        private bool HasCrisis(string eventId)
+        {
+            foreach (var c in Crises.Capture())
+                if (c.eventId == eventId) return true;
+            return false;
         }
 
         // P15: Automatic quest progression tied to real world state.
@@ -328,6 +395,7 @@ namespace LeftBehind.Runtime
                 npcs = Npcs.Capture(),
                 relationships = Relationships.Capture(),
                 barterOffers = Economy.Capture(),
+                economyLastRestockDay = Economy.LastRestockDay,
                 discoveredRegions = Exploration.Capture(),
                 activeTransport = (int)Exploration.ActiveTransport,
                 activeCrises = Crises.Capture(),
@@ -449,6 +517,18 @@ namespace LeftBehind.Runtime
                     return false;
                 }
             }
+            // Chloe #1: Allow rooftop planters stored in placedBuilds to satisfy cropPlot IDs on fresh load.
+            if (data.placedBuilds != null)
+            {
+                for (int i = 0; i < data.placedBuilds.Length; ++i)
+                {
+                    if (data.placedBuilds[i].kind == BuildKind.RooftopPlanter &&
+                        !string.IsNullOrWhiteSpace(data.placedBuilds[i].stableId))
+                    {
+                        available.Add(data.placedBuilds[i].stableId);
+                    }
+                }
+            }
             if (data.cropPlots != null)
             {
                 for (int i = 0; i < data.cropPlots.Length; ++i)
@@ -541,6 +621,7 @@ namespace LeftBehind.Runtime
                 LastLoadError = "Economy restore rejected.";
                 return false;
             }
+            Economy.SetLastRestockDay(data.economyLastRestockDay);
             if (!Exploration.TryRestore(data.discoveredRegions ?? Array.Empty<RegionDiscoveryEntry>()))
             {
                 LastLoadError = "Exploration restore rejected.";
@@ -588,6 +669,46 @@ namespace LeftBehind.Runtime
             Interaction.RestoreConsumed(data.consumedActors);
             SyncPickupVisuals();
 
+            // Chloe #1: Sync runtime RooftopPlanter CropPlotService instances before restoring cropPlots.
+            var desiredPlanters = new HashSet<string>(StringComparer.Ordinal);
+            if (data.placedBuilds != null)
+            {
+                for (int i = 0; i < data.placedBuilds.Length; ++i)
+                {
+                    if (data.placedBuilds[i].kind == BuildKind.RooftopPlanter &&
+                        !string.IsNullOrWhiteSpace(data.placedBuilds[i].stableId))
+                    {
+                        desiredPlanters.Add(data.placedBuilds[i].stableId);
+                    }
+                }
+            }
+            for (int i = _plots.Count - 1; i >= 0; --i)
+            {
+                string id = _plots[i].State.stableId;
+                if (_rooftopPlotIds.Contains(id) && !desiredPlanters.Contains(id))
+                {
+                    _rooftopPlotIds.Remove(id);
+                    _plots.RemoveAt(i);
+                }
+            }
+            foreach (string planterId in desiredPlanters)
+            {
+                bool exists = false;
+                for (int i = 0; i < _plots.Count; ++i)
+                {
+                    if (string.Equals(_plots[i].State.stableId, planterId, StringComparison.Ordinal))
+                    {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists)
+                {
+                    _rooftopPlotIds.Add(planterId);
+                    RegisterPlot(new CropPlotService(planterId));
+                }
+            }
+
             // Plots added after the snapshot must not inherit the current session's crops.
             var savedPlots = new Dictionary<string, CropPlotState>(StringComparer.Ordinal);
             foreach (var saved in data.cropPlots ?? Array.Empty<CropPlotState>())
@@ -597,6 +718,9 @@ namespace LeftBehind.Runtime
                 string id = plot.State.stableId;
                 plot.Restore(savedPlots.TryGetValue(id, out var saved) ? saved : new CropPlotState(id));
             }
+
+            // Chloe #2: Ensure default NPC/offers/regions/quests exist on older saves without overwriting.
+            EnsureDefaultContent();
             LastLoadError = string.Empty;
             return true;
         }

@@ -91,9 +91,15 @@ public static class VerifyP9ToP17
             Check(s2.Npcs.Capture().Length == 1, "P10 persisted");
             Check(s2.Relationships.Capture().Length == 1, "P11 persisted");
             Check(s2.Economy.Capture()[0].stock == 2, "P12 persisted");
-            Check(s2.Exploration.Capture()[0].discovered && s2.Exploration.ActiveTransport == TransportKind.Bicycle, "P13 persisted");
+            bool stationDiscovered = false;
+            foreach (var r in s2.Exploration.Capture())
+                if (r.regionId == "station" && r.discovered) stationDiscovered = true;
+            Check(stationDiscovered && s2.Exploration.ActiveTransport == TransportKind.Bicycle, "P13 persisted");
             Check(s2.Crises.ActiveCount == 1, "P14 persisted");
-            Check(s2.Quests.CaptureQuests().Length == 1 && s2.Quests.CaptureLore().Length == 1, "P15 persisted");
+            bool foundPowerQuest = false;
+            foreach (var q in s2.Quests.CaptureQuests())
+                if (q.questId == "q_power") foundPowerQuest = true;
+            Check(foundPowerQuest && s2.Quests.CaptureLore().Length == 1, "P15 persisted");
             Check(s2.Appearance.Current.presetId == "custom_1", "P16 persisted");
             Check(s2.Chronicle.LegacyPoints == 25, "P17 persisted");
 
@@ -101,8 +107,8 @@ public static class VerifyP9ToP17
             string oldJson = "{\"version\":2,\"mapName\":\"Old\",\"homeWay\":0,\"inventory\":{\"bag\":[],\"locker\":[]},\"skills\":[],\"cropPlots\":[]}";
             var oldData = JsonUtility.FromJson<SaveGameV2>(oldJson);
             Check(s2.ApplyValidatedState(oldData), "old save missing P9-P17 loads cleanly");
-            Check(s2.Building.BaseExpansionLevel == 1 && s2.Npcs.Capture().Length == 0 && s2.Chronicle.LegacyPoints == 0,
-                "old save defaults cleanly");
+            Check(s2.Building.BaseExpansionLevel == 1 && s2.Npcs.Capture().Length == 1 && s2.Chronicle.LegacyPoints == 0,
+                "old save defaults cleanly with migrated starter NPC");
 
             Debug.Log("P9-P17 INTEGRATED PASS " + Application.unityVersion);
         }
