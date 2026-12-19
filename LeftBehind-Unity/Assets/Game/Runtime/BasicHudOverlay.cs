@@ -278,6 +278,7 @@ namespace LeftBehind.Runtime
         {
             if (item is PickupAdapter p) return $"{ItemDisplayNames.Get(p.itemId)} x{p.count}";
             if (item is QuestItemAdapter q) return q.displayName;
+            if (item is RoomDoorAdapter door) return door.doorLabel;
             if (item is LockerAdapter) return "거점 창고";
             if (item is CropPlotAdapter) return "텃밭";
             if (item is WorkbenchAdapter) return "작업대";

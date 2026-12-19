@@ -147,9 +147,6 @@ public static class BuildBongdamScene
         // Build enterable 4-floor prototype for 202동
         if (!has202)
             home202Center = Vector3.zero;
-        BuildApartment202Prototype(bldgsRoot.transform, home202Center);
-
-        // Session & HUD
         var sessionGo = new GameObject("GameSession");
         var session = sessionGo.AddComponent<GameSession>();
         session.mapName = "LB_Bongdam_Blockout";
@@ -157,6 +154,8 @@ public static class BuildBongdamScene
         session.WorldMap.Landmarks.Add(new MapLandmark("home202", "202동 (거점)", new Vec3(home202Center.x, 0f, home202Center.z)));
         if (landmarkPos != Vector3.zero)
             session.WorldMap.Landmarks.Add(new MapLandmark("plaza", "어반센터프라자", new Vec3(landmarkPos.x, 0f, landmarkPos.z)));
+
+        BuildApartment202Prototype(bldgsRoot.transform, home202Center, session);
 
         var hud = sessionGo.AddComponent<BasicHudOverlay>();
         hud.session = session;
@@ -168,6 +167,10 @@ public static class BuildBongdamScene
         playerGo.transform.position = home202Center + new Vector3(0f, includeStarterCharacter ? floor2Y : (floor2Y + 1.0f), -0.5f);
         var playerAdapter = playerGo.AddComponent<PlayerAdapter>();
         playerAdapter.session = session;
+
+        var wallFade = sessionGo.AddComponent<IndoorWallTransparency>();
+        wallFade.session = session;
+        wallFade.playerTransform = playerGo.transform;
 
         var camGo = new GameObject("Main Camera");
         camGo.tag = "MainCamera";
@@ -210,7 +213,7 @@ public static class BuildBongdamScene
 
     // Enterable 4-floor apartment prototype for 202동:
     // Room = 8m x 8m (x: -4..+4, z: -4..+4), Stairwell = 4m x 8m (x: +4..+8, z: -4..+4), FloorHeight = 3.2m
-    private static void BuildApartment202Prototype(Transform parent, Vector3 origin)
+    private static void BuildApartment202Prototype(Transform parent, Vector3 origin, GameSession session)
     {
         var root = new GameObject("Building_202_Prototype");
         root.transform.SetParent(parent, false);
@@ -220,6 +223,7 @@ public static class BuildBongdamScene
         var wallMat = CreateMat("Apt202_Wall", new Color(0.84f, 0.82f, 0.77f));
         var stairMat = CreateMat("Apt202_Stair", new Color(0.52f, 0.55f, 0.58f));
         var roofMat = CreateMat("Apt202_Roof", new Color(0.45f, 0.46f, 0.48f));
+        var doorMat = CreateMat("Apt202_Door", new Color(0.46f, 0.30f, 0.16f));
 
         float halfRoom = ApartmentRoomSize * 0.5f;   // 4.0m
         float slabThick = 0.2f;
@@ -285,9 +289,22 @@ public static class BuildBongdamScene
                     new Vector3(ApartmentRoomSize + StairwellWidth, 1.1f, wallThick), wallMat);
             }
 
-            // Partition wall between Room and Stairwell (x=+4.0), with doorway near south landing
+            // Partition wall between Room and Stairwell (x=+4.0), with framed doorway & interactive door
             MakeBox(floorGo.transform, "Wall_RoomDivider_North", new Vector3(halfRoom, wallMidY, 1.4f),
                 new Vector3(wallThick, wallH, 5.2f), wallMat);
+            MakeBox(floorGo.transform, "Wall_RoomDivider_SouthCap", new Vector3(halfRoom, wallMidY, -3.55f),
+                new Vector3(wallThick, wallH, 0.9f), wallMat);
+            CreateInteractiveDoor(floorGo.transform, session, $"RoomDoor_{f + 1}F", $"{f + 1}층 방문",
+                new Vector3(halfRoom, topY, -1.2f), new Vector3(0.14f, 2.2f, 1.9f),
+                new Vector3(0f, 1.1f, -0.95f), -90f, doorMat);
+
+            // Front entrance door on 1F south wall
+            if (f == 0)
+            {
+                CreateInteractiveDoor(floorGo.transform, session, "FrontDoor_1F", "1층 현관문",
+                    new Vector3(-0.8f, topY, -halfRoom), new Vector3(1.8f, 2.2f, 0.14f),
+                    new Vector3(0.9f, 1.1f, 0f), 90f, doorMat);
+            }
 
             // Walkable sloped stair ramp connecting f -> f+1 inside stairwell
             if (f < ApartmentMaxFloors - 1)
@@ -308,6 +325,28 @@ public static class BuildBongdamScene
         // Roof cap above 4F
         MakeBox(root.transform, "Roof", new Vector3(StairwellWidth * 0.5f, ApartmentMaxFloors * FloorHeight + 0.1f, 0f),
             new Vector3(ApartmentRoomSize + StairwellWidth + 0.4f, 0.2f, ApartmentRoomSize + 0.4f), roofMat);
+    }
+
+    private static void CreateInteractiveDoor(Transform parent, GameSession session, string id, string label,
+        Vector3 hingeLocalPos, Vector3 panelScale, Vector3 panelLocalOffset, float openAngle, Material mat)
+    {
+        var pivotGo = new GameObject(id);
+        pivotGo.transform.SetParent(parent, false);
+        pivotGo.transform.localPosition = hingeLocalPos;
+
+        var panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        panel.name = id + "_Panel";
+        panel.transform.SetParent(pivotGo.transform, false);
+        panel.transform.localPosition = panelLocalOffset;
+        panel.transform.localScale = panelScale;
+        panel.GetComponent<Renderer>().sharedMaterial = mat;
+
+        var door = pivotGo.AddComponent<RoomDoorAdapter>();
+        door.session = session;
+        door.targetId = id;
+        door.doorLabel = label;
+        door.openAngle = openAngle;
+        door.pivot = pivotGo.transform;
     }
 
     private static GameObject MakeBox(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
