@@ -19,10 +19,11 @@ namespace LeftBehind.Simulation
         public bool alive;
         public NpcActivity activity;
         public int lastMealSlot; // day * 10 + slot (0=breakfast, 1=lunch, 2=dinner), -1 if none
+        public int lastTalkDay;  // last day player talked to this NPC, -1 if never
 
         public NpcState(string npcId, string displayName, NpcRole role,
             float hunger = 85f, float energy = 85f, float health = 100f, bool alive = true,
-            NpcActivity activity = NpcActivity.Rest, int lastMealSlot = -1)
+            NpcActivity activity = NpcActivity.Rest, int lastMealSlot = -1, int lastTalkDay = -1)
         {
             this.npcId = npcId;
             this.displayName = displayName;
@@ -33,6 +34,7 @@ namespace LeftBehind.Simulation
             this.alive = alive;
             this.activity = activity;
             this.lastMealSlot = lastMealSlot;
+            this.lastTalkDay = lastTalkDay;
         }
     }
 
@@ -69,6 +71,17 @@ namespace LeftBehind.Simulation
         {
             if (npcId == null || !_npcs.TryGetValue(npcId, out var npc) || !npc.alive) return false;
             npc.role = role;
+            _npcs[npcId] = npc;
+            return true;
+        }
+
+        public bool TryMarkTalkedToday(string npcId, int currentDay)
+        {
+            if (currentDay < 1 || npcId == null || !_npcs.TryGetValue(npcId, out var npc) || !npc.alive)
+                return false;
+            if (npc.lastTalkDay == currentDay)
+                return false;
+            npc.lastTalkDay = currentDay;
             _npcs[npcId] = npc;
             return true;
         }
