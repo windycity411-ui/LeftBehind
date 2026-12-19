@@ -48,6 +48,10 @@ internal static class AllModulesTests
         survival.Sleep(4f);
         Check(survival.Energy == 100f, "sleep restores energy");
 
+        // Farming: Cold growth rate regression (0.75x of normal) for both vegetable and rice.
+        CheckColdGrowthRatio(false, CropPlotService.VegetableGrowthHours, "veg cold 0.75x");
+        CheckColdGrowthRatio(true, CropPlotService.RiceGrowthHours, "rice cold 0.75x");
+
         // Farming: Plant -> Water -> Tick -> Harvest (veg 9 + seed returned).
         var plot = new CropPlotService("plot-1", () => 0.1f);
         inv.Add(Container.Bag, "VegetableSeeds", 1);
@@ -67,6 +71,21 @@ internal static class AllModulesTests
         inv.Add(Container.Bag, "InstantNoodles", 1);
         Check(craft.TryCook("NoodleSoup", inv, skills, out bool kOk, out string kOut, out int kQty), "cook noodle soup");
         Check(kOk && kOut == "NoodleSoup" && kQty == 1, "cook noodle soup output 1");
+    }
+
+    private static void CheckColdGrowthRatio(bool isRice, float duration, string label)
+    {
+        float elapsed = 6f; // Well below growth cap (24h / 36h) and moisture window (12h).
+        float normalGrowth = 0f, normalMoisture = 1f;
+        float coldGrowth = 0f, coldMoisture = 1f;
+
+        HarvestRules.Advance(ref normalGrowth, ref normalMoisture, elapsed, duration, false, false);
+        HarvestRules.Advance(ref coldGrowth, ref coldMoisture, elapsed, duration, false, true);
+
+        Check(normalGrowth > 0f && normalGrowth < 1f && coldGrowth < 1f, label + " within bounds");
+        float ratio = coldGrowth / normalGrowth;
+        Check(Math.Abs(ratio - 0.75f) < 0.0001f, label + $" expected 0.75 got {ratio}");
+        Check(!isRice || Math.Abs(normalGrowth - (elapsed / CropPlotService.RiceGrowthHours)) < 0.0001f, label + " rice duration");
     }
 
     private static void TestSimulationPlayerWorldSaveUI()

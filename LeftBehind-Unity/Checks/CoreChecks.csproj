@@ -9,7 +9,9 @@
     <Compile Remove="VerifyU0.cs"/>
     <Compile Remove="VerifyU1.cs"/>
     <Compile Remove="VerifyAll.cs"/>
+    <Compile Remove="VerifyU2Runtime.cs"/>
     <Compile Include="../Assets/Game/**/*.cs"/>
+    <Compile Remove="../Assets/Game/Runtime/**/*.cs"/>
     <Compile Remove="Program.cs" Condition="'$(TargetFramework)'=='netstandard2.1'"/>
     <Compile Remove="U1InventoryTests.cs" Condition="'$(TargetFramework)'=='netstandard2.1'"/>
     <Compile Remove="AllModulesTests.cs" Condition="'$(TargetFramework)'=='netstandard2.1'"/>

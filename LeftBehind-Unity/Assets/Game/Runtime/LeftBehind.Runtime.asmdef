@@ -1,0 +1,18 @@
+{
+  "name": "LeftBehind.Runtime",
+  "rootNamespace": "LeftBehind.Runtime",
+  "references": [
+    "LeftBehind.Core",
+    "LeftBehind.Inventory",
+    "LeftBehind.Skills",
+    "LeftBehind.Survival",
+    "LeftBehind.Farming",
+    "LeftBehind.Crafting",
+    "LeftBehind.Simulation",
+    "LeftBehind.Player",
+    "LeftBehind.World",
+    "LeftBehind.Save",
+    "LeftBehind.UI"
+  ],
+  "noEngineReferences": false
+}

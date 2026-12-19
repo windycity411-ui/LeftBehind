@@ -39,7 +39,7 @@ namespace LeftBehind.Farming
 
             float wet = isRain || hours < moisture * 12f ? hours : moisture * 12f;
             float safeDuration = duration > 1f ? duration : 1f;
-            growth += wet * (isCold ? 0.25f : 1f) / safeDuration;
+            growth += wet * (isCold ? 0.75f : 1f) / safeDuration;
 
             if (wet > 0f && growth >= 0.9999f)
                 growth = 1f;

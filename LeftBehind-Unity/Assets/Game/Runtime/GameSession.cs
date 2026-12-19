@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using LeftBehind.Core;
+using LeftBehind.Crafting;
+using LeftBehind.Farming;
+using LeftBehind.Inventory;
+using LeftBehind.Player;
+using LeftBehind.Save;
+using LeftBehind.Simulation;
+using LeftBehind.Skills;
+using LeftBehind.Survival;
+using LeftBehind.UI;
+using LeftBehind.World;
+
+namespace LeftBehind.Runtime
+{
+    public sealed class GameSession : MonoBehaviour
+    {
+        public string mapName = "LB_Bongdam_Blockout";
+        public string overrideSaveDirectory;
+
+        public InventoryService Inventory { get; private set; }
+        public SkillService Skills { get; private set; }
+        public SurvivalService Survival { get; private set; }
+        public CraftingService Crafting { get; private set; }
+        public WorldClockService Clock { get; private set; }
+        public BaseResourceService BaseResources { get; private set; }
+        public PlayerStateService Player { get; private set; }
+        public InteractionService Interaction { get; private set; }
+        public WorldMapService WorldMap { get; private set; }
+        public HudViewModel HudModel { get; private set; }
+        public MapViewModel MapModel { get; private set; }
+        public SaveStorageService SaveStorage { get; private set; }
+
+        public string LastMessage { get; set; } = string.Empty;
+        public bool ShowInventoryPanel { get; set; }
+        public bool ShowCraftPanel { get; set; }
+
+        private readonly List<CropPlotService> _plots = new List<CropPlotService>();
+        private bool _initialized;
+
+        private void Awake()
+        {
+            EnsureInitialized();
+        }
+
+        public void EnsureInitialized()
+        {
+            if (_initialized)
+                return;
+
+            Inventory = new InventoryService();
+            Skills = new SkillService();
+            Survival = new SurvivalService();
+            Crafting = new CraftingService();
+            Clock = new WorldClockService();
+            BaseResources = new BaseResourceService();
+            Player = new PlayerStateService();
+            Interaction = new InteractionService();
+            WorldMap = new WorldMapService { ActiveMapName = mapName };
+            HudModel = new HudViewModel();
+            MapModel = new MapViewModel();
+
+            string saveDir = string.IsNullOrEmpty(overrideSaveDirectory)
+                ? Application.persistentDataPath
+                : overrideSaveDirectory;
+            SaveStorage = new SaveStorageService(saveDir);
+            _initialized = true;
+        }
+
+        public void RegisterPlot(CropPlotService plot)
+        {
+            if (plot != null && !_plots.Contains(plot))
+                _plots.Add(plot);
+        }
+
+        public void UnregisterPlot(CropPlotService plot)
+        {
+            if (plot != null)
+                _plots.Remove(plot);
+        }
+
+        public void StepSimulation(float deltaSeconds)
+        {
+            EnsureInitialized();
+            if (deltaSeconds <= 0f)
+                return;
+
+            float gameHours = deltaSeconds * Clock.GameMinutesPerSecond / 60f;
+            Clock.AdvanceHours(gameHours);
+
+            WeatherKind weather = ToSurvivalWeather(Clock.Weather);
+            Survival.Tick(
+                gameHours,
+                weather,
+                Clock.IsNight,
+                WorldMap.IsNearCampfire(Player.Position),
+                WorldMap.IsSheltered(Player.Position),
+                Player.IsMoving,
+                string.Equals(mapName, "LB_Bongdam_Blockout", StringComparison.Ordinal));
+
+            bool isRain = Clock.Weather == WorldWeather.Rain;
+            bool isCold = Clock.Weather == WorldWeather.Cold;
+            for (int i = 0; i < _plots.Count; ++i)
+                _plots[i].Tick(gameHours, isRain, isCold);
+        }
+
+        private void Update()
+        {
+            StepSimulation(Time.deltaTime);
+
+            if (Input.GetKeyDown(KeyCode.F))
+            {
+                if (Survival.EatBestFood(Inventory, out string eaten))
+                    LastMessage = eaten + " 식사 완료";
+                else
+                    LastMessage = "먹을 음식이 없거나 배부릅니다.";
+            }
+            if (Input.GetKeyDown(KeyCode.Tab))
+                ShowInventoryPanel = !ShowInventoryPanel;
+            if (Input.GetKeyDown(KeyCode.M))
+                MapModel.IsFullMapOpen = !MapModel.IsFullMapOpen;
+            if (Input.GetKeyDown(KeyCode.F5))
+                LastMessage = SaveGame() ? "저장 완료" : "저장 실패";
+            if (Input.GetKeyDown(KeyCode.F9))
+                LastMessage = LoadGame(out bool bak) ? (bak ? "백업에서 복원" : "불러오기 완료") : "저장 데이터 없음";
+        }
+
+        public SaveGameV2 CaptureState()
+        {
+            EnsureInitialized();
+            var plotStates = new CropPlotState[_plots.Count];
+            for (int i = 0; i < _plots.Count; ++i)
+                plotStates[i] = _plots[i].Capture();
+
+            return new SaveGameV2
+            {
+                version = 2,
+                mapName = mapName,
+                homeWay = (int)WorldMap.CurrentHomeWay,
+                player = Player.Capture(),
+                clock = Clock.Capture(),
+                survival = Survival.Capture(),
+                inventory = Inventory.Capture(),
+                skills = Skills.Capture(),
+                cropPlots = plotStates,
+                generators = BaseResources.CaptureGenerators(),
+                indoorStock = BaseResources.CaptureIndoorStock(),
+                consumedActors = Interaction.CaptureConsumed()
+            };
+        }
+
+        public bool SaveGame()
+        {
+            EnsureInitialized();
+            SaveGameV2 data = CaptureState();
+            string json = JsonUtility.ToJson(data, true);
+            return SaveStorage.TryWriteAtomic(mapName, json);
+        }
+
+        public bool LoadGame(out bool usedBackup)
+        {
+            EnsureInitialized();
+            usedBackup = false;
+            if (!SaveStorage.TryRead(mapName, out string json, out usedBackup))
+                return false;
+
+            SaveGameV2 data = JsonUtility.FromJson<SaveGameV2>(json);
+            if (!SaveStorageService.Validate(data))
+                return false;
+
+            if (!Inventory.TryRestore(data.inventory))
+                return false;
+
+            WorldMap.RestoreHomeWay(data.homeWay);
+            Player.Restore(data.player);
+            Clock.Restore(data.clock);
+            Survival.Restore(data.survival);
+            Skills.TryRestore(data.skills);
+            BaseResources.RestoreGenerators(data.generators);
+            BaseResources.RestoreIndoorStock(data.indoorStock);
+            Interaction.RestoreConsumed(data.consumedActors);
+
+            if (data.cropPlots != null)
+            {
+                for (int i = 0; i < data.cropPlots.Length; ++i)
+                {
+                    CropPlotState saved = data.cropPlots[i];
+                    for (int j = 0; j < _plots.Count; ++j)
+                    {
+                        if (string.Equals(_plots[j].State.stableId, saved.stableId, StringComparison.Ordinal))
+                        {
+                            _plots[j].Restore(saved);
+                            break;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        private static WeatherKind ToSurvivalWeather(WorldWeather w)
+        {
+            switch (w)
+            {
+                case WorldWeather.Cloudy: return WeatherKind.Cloudy;
+                case WorldWeather.Rain: return WeatherKind.Rain;
+                case WorldWeather.Cold: return WeatherKind.Cold;
+                default: return WeatherKind.Clear;
+            }
+        }
+    }
+}
