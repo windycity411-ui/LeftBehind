@@ -25,7 +25,8 @@ internal static class AllModulesTests
         TestSkillsSurvivalFarmingCrafting();
         TestSimulationPlayerWorldSaveUI();
         TestUeSaveImporter();
-        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport");
+        TestRegionalGridP7();
+        Console.WriteLine("PASS ALL MODULES: Skills, Survival, Farming, Crafting, Simulation, Player, World, Save, UI, UeSaveImport, P7");
     }
 
     private static void TestSkillsSurvivalFarmingCrafting()
@@ -182,5 +183,42 @@ internal static class AllModulesTests
 
         var bad = new UeSaveExportDto { Inventory = new[] { new ItemStack("NotARealItem", 1) } };
         Check(!UeSaveImporter.TryConvert(bad, out _, out _), "unknown item rejected");
+    }
+
+    private static void TestRegionalGridP7()
+    {
+        var grid = new RegionalGridService();
+        grid.RegisterRegion("home202", gridPowerOn: false, gridWaterOn: false, solarCapacityKw: 2f, batteryCapacityKwh: 4f);
+        grid.RegisterRegion("lobby", gridPowerOn: false, gridWaterOn: false, solarCapacityKw: 0f, batteryCapacityKwh: 0f);
+
+        Check(!grid.HasPower("home202") && !grid.HasWater("home202"), "initial blackout & water outage");
+
+        // Daytime Clear solar generates 2kW and charges battery 2kWh/h (capped at 4kWh).
+        grid.Tick(3f, isNight: false, WorldWeather.Clear);
+        Check(grid.HasPower("home202") && grid.HasWater("home202"), "solar powers home202 + water pump");
+        Check(grid.TryGetRegion("home202", out var charged) && Math.Abs(charged.batteryChargeKwh - 4f) < 0.001f, "battery capped at 4kWh");
+
+        // Night drops solar to 0 and drains battery while keeping power online.
+        grid.Tick(2f, isNight: true, WorldWeather.Clear);
+        Check(grid.TryGetRegion("home202", out var drained) && Math.Abs(drained.batteryChargeKwh - 3f) < 0.001f, "night drains battery 0.5kW/h");
+        Check(grid.HasPower("home202"), "battery sustains night power");
+
+        // Rain daytime reduces solar to 20%.
+        grid.Tick(1f, isNight: false, WorldWeather.Rain);
+        Check(grid.TryGetRegion("home202", out var rainy) && Math.Abs(rainy.lastSolarOutputKw - 0.4f) < 0.001f, "rain solar factor 0.2");
+
+        // Backup generator powers lobby during blackout.
+        grid.SetBackupGenerator("lobby", true);
+        Check(grid.HasPower("lobby") && grid.HasWater("lobby"), "generator restores lobby power/water");
+
+        // Strict snapshot validation: reject duplicate regionId & battery overflow without mutating.
+        var dup = new[] { new RegionUtilityState("lobby"), new RegionUtilityState("lobby") };
+        Check(!grid.TryRestore(dup) && grid.HasPower("lobby"), "duplicate region rejected atomically");
+        var overflow = new[] { new RegionUtilityState("home202", false, false, false, 1f, 2f, 5f, 0f) };
+        Check(!grid.TryRestore(overflow), "battery overflow rejected");
+
+        // Rewind to empty snapshot resets omitted registered regions back to default (blackout/outage).
+        Check(grid.TryRestore(Array.Empty<RegionUtilityState>()), "empty restore succeeds");
+        Check(!grid.HasPower("lobby") && !grid.HasPower("home202"), "omitted regions reset to defaults on rewind");
     }
 }

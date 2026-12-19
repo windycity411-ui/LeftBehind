@@ -39,6 +39,7 @@ namespace LeftBehind.Save
         public SkillProgress[] skills = Array.Empty<SkillProgress>();
         public CropPlotState[] cropPlots = Array.Empty<CropPlotState>();
         public GeneratorState[] generators = Array.Empty<GeneratorState>();
+        public RegionUtilityState[] regions = Array.Empty<RegionUtilityState>();
         public IndoorStockEntry[] indoorStock = Array.Empty<IndoorStockEntry>();
         public IndoorStockEntry[] pickupRemaining = Array.Empty<IndoorStockEntry>();
         public BuiltStructureState[] builtStructures = Array.Empty<BuiltStructureState>();

@@ -27,6 +27,7 @@ namespace LeftBehind.Runtime
         public CraftingService Crafting { get; private set; }
         public WorldClockService Clock { get; private set; }
         public BaseResourceService BaseResources { get; private set; }
+        public RegionalGridService Regions { get; private set; }
         public PlayerStateService Player { get; private set; }
         public InteractionService Interaction { get; private set; }
         public WorldMapService WorldMap { get; private set; }
@@ -75,6 +76,8 @@ namespace LeftBehind.Runtime
             Crafting = new CraftingService();
             Clock = new WorldClockService();
             BaseResources = new BaseResourceService();
+            Regions = new RegionalGridService();
+            ConfigureDefaultRegions();
             Player = new PlayerStateService();
             Interaction = new InteractionService();
             WorldMap = new WorldMapService { ActiveMapName = mapName };
@@ -142,6 +145,8 @@ namespace LeftBehind.Runtime
             bool isCold = Clock.Weather == WorldWeather.Cold;
             for (int i = 0; i < _plots.Count; ++i)
                 _plots[i].Tick(gameHours, isRain, isCold);
+
+            Regions.Tick(gameHours, Clock.IsNight, Clock.Weather, id => BaseResources.HasAnyPower);
         }
 
         private void Update()
@@ -195,6 +200,7 @@ namespace LeftBehind.Runtime
                 skills = Skills.Capture(),
                 cropPlots = plotStates,
                 generators = BaseResources.CaptureGenerators(),
+                regions = Regions.Capture(),
                 indoorStock = BaseResources.CaptureIndoorStock(),
                 pickupRemaining = pickupStates,
                 consumedActors = Interaction.CaptureConsumed()
@@ -235,6 +241,11 @@ namespace LeftBehind.Runtime
             if (!SkillService.IsValidSnapshot(data.skills))
             {
                 error = "Invalid skill snapshot.";
+                return false;
+            }
+            if (data.regions != null && !RegionalGridService.IsValidSnapshot(data.regions))
+            {
+                error = "Invalid or duplicate regional utility snapshot.";
                 return false;
             }
             var available = new HashSet<string>(StringComparer.Ordinal);
@@ -308,6 +319,11 @@ namespace LeftBehind.Runtime
             Clock.Restore(data.clock);
             Survival.Restore(data.survival);
             BaseResources.RestoreGenerators(data.generators);
+            if (!Regions.TryRestore(data.regions ?? Array.Empty<RegionUtilityState>()))
+            {
+                LastLoadError = "Regional utility restore rejected.";
+                return false;
+            }
             BaseResources.RestoreIndoorStock(data.indoorStock);
 
             _pickupRemaining.Clear();
@@ -335,6 +351,19 @@ namespace LeftBehind.Runtime
             }
             LastLoadError = string.Empty;
             return true;
+        }
+
+        public string GetCurrentRegionId()
+        {
+            var zone = WorldMap.GetZoneAt(Player.Position);
+            return zone != null ? zone.ZoneId : "outdoor";
+        }
+
+        private void ConfigureDefaultRegions()
+        {
+            Regions.RegisterRegion("outdoor", gridPowerOn: false, gridWaterOn: false, solarCapacityKw: 0f, batteryCapacityKwh: 0f);
+            Regions.RegisterRegion("lobby", gridPowerOn: false, gridWaterOn: false, solarCapacityKw: 0f, batteryCapacityKwh: 2f);
+            Regions.RegisterRegion("home202", gridPowerOn: false, gridWaterOn: true, solarCapacityKw: 2.0f, batteryCapacityKwh: 4.0f);
         }
 
         private void ConfigureDefaultWorldZones()

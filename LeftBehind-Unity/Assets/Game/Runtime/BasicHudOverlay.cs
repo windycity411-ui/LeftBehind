@@ -27,8 +27,10 @@ namespace LeftBehind.Runtime
             GUI.Box(new Rect(12, 12, 360, 114), "LeftBehind (Unity U2~U6)");
             GUI.Label(new Rect(22, 34, 340, 20), $"{hud.TimeText} · {hud.WeatherText} · {hud.ZoneText}");
             GUI.Label(new Rect(22, 54, 340, 20), $"포만 {hud.Hunger} · 기력 {hud.Energy} · 체온 {hud.Warmth} · 난이도 +{hud.DifficultyPenalty}");
-            string powerText = session.BaseResources.HasAnyPower ? "전력 ON" : "전력 OFF";
-            GUI.Label(new Rect(22, 74, 340, 20), $"거점: {session.WorldMap.CurrentHomeWay} · {powerText}");
+            string regionId = session.GetCurrentRegionId();
+            string powerText = session.Regions.GetPowerSourceLabel(regionId);
+            string waterText = session.Regions.HasWater(regionId) ? "수도 정상" : "단수";
+            GUI.Label(new Rect(22, 74, 340, 20), $"거점: {session.WorldMap.CurrentHomeWay} · {powerText} · {waterText}");
             GUI.Label(new Rect(22, 94, 340, 20), string.IsNullOrEmpty(hud.InteractionPrompt) ? session.LastMessage : hud.InteractionPrompt);
 
             // U4: Live north-up minimap in top-right corner.
