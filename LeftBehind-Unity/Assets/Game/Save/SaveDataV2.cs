@@ -49,6 +49,7 @@ namespace LeftBehind.Save
         public NpcState[] npcs = Array.Empty<NpcState>();
         public RelationshipEntry[] relationships = Array.Empty<RelationshipEntry>();
         public BarterOffer[] barterOffers = Array.Empty<BarterOffer>();
+        public int economyLastRestockDay = -1;
         public RegionDiscoveryEntry[] discoveredRegions = Array.Empty<RegionDiscoveryEntry>();
         public int activeTransport;
         public ActiveCrisisEntry[] activeCrises = Array.Empty<ActiveCrisisEntry>();

@@ -32,6 +32,13 @@ namespace LeftBehind.Simulation
             new Dictionary<string, BarterOffer>(StringComparer.Ordinal);
         private int _lastRestockDay = -1;
 
+        public int LastRestockDay => _lastRestockDay;
+
+        public void SetLastRestockDay(int day)
+        {
+            _lastRestockDay = day < -1 ? -1 : day;
+        }
+
         public void RestockDaily(int currentDay, int targetStock = 3)
         {
             if (currentDay <= 0 || currentDay == _lastRestockDay)
