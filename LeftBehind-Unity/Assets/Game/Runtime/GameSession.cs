@@ -73,6 +73,19 @@ namespace LeftBehind.Runtime
             Inventory.Add(Container.Bag, "InstantNoodles", 1);
             Inventory.Add(Container.Bag, "Screwdriver", 1);
             Inventory.Add(Container.Bag, "Gasoline", 1);
+
+            // P10: Default community NPC
+            Npcs.Register(new NpcState("npc_minji", "민지", NpcRole.Farmer, hunger: 85f));
+            // P12: Default barter offers
+            Economy.RegisterOffer(new BarterOffer("offer_rice_veg", "Rice", 1, "Vegetables", 2, 3));
+            Economy.RegisterOffer(new BarterOffer("offer_wood_plank", "ScrapWood", 2, "WoodPlank", 2, 3));
+            // P13: Default explorable regions
+            Exploration.RegisterRegion("station", 4.5f, discovered: false);
+            Exploration.RegisterRegion("market", 6.0f, discovered: false);
+            // P15: Default quests (3 real quests)
+            Quests.RegisterQuest("q_restore_power", "거점 전력 복구", QuestStatus.Active);
+            Quests.RegisterQuest("q_build_wall", "거점 방어벽 건설", QuestStatus.Active);
+            Quests.RegisterQuest("q_discover_station", "인근 역 탐사", QuestStatus.Active);
         }
 
         public void EnsureInitialized()
@@ -164,16 +177,97 @@ namespace LeftBehind.Runtime
             bool isRain = Clock.Weather == WorldWeather.Rain;
             bool isCold = Clock.Weather == WorldWeather.Cold;
             SeasonKind season = SeasonWeatherService.GetSeason(Clock.Day);
+            float farmerMult = GetFarmerGrowthMultiplier();
             for (int i = 0; i < _plots.Count; ++i)
             {
                 float seasonMult = SeasonWeatherService.GetCropSeasonMultiplier(season, _plots[i].State.isRice);
-                _plots[i].Tick(gameHours * seasonMult, isRain, isCold);
+                _plots[i].Tick(gameHours * seasonMult * farmerMult, isRain, isCold);
             }
 
             Regions.Tick(gameHours, Clock.IsNight, Clock.Weather, id => BaseResources.IsRegionGeneratorRepaired(id));
             Seasons.TickSpoilage(gameHours, season, Regions.HasPower(GetCurrentRegionId()));
             Npcs.Tick(gameHours, Clock.Hour, Inventory, "CookedRice", Clock.Day);
+            Economy.RestockDaily(Clock.Day);
+            EvaluateScheduledCrises();
             Crises.Tick(gameHours);
+            EvaluateQuestProgress();
+        }
+
+        // P9: Place rooftop planter with region/overlap check and register a linked CropPlotService.
+        public bool PlaceRooftopPlanter(string stableId, string regionId, float x, float y, float z, out CropPlotService linkedPlot)
+        {
+            linkedPlot = null;
+            var entry = new PlacedBuildEntry(stableId, regionId, BuildKind.RooftopPlanter, "WoodPlank", x, y, z, 0f);
+            if (!Building.TryPlace(entry, Inventory, 0.8f, id => Regions.TryGetRegion(id, out _)))
+                return false;
+
+            linkedPlot = new CropPlotService(stableId);
+            RegisterPlot(linkedPlot);
+            return true;
+        }
+
+        // P10: Active working Farmer NPC boosts crop growth by +20%.
+        public float GetFarmerGrowthMultiplier()
+        {
+            var list = Npcs.Capture();
+            for (int i = 0; i < list.Length; ++i)
+            {
+                if (list[i].alive && list[i].role == NpcRole.Farmer && list[i].activity == NpcActivity.Work)
+                    return 1.2f;
+            }
+            return 1.0f;
+        }
+
+        // P11: Direct NPC interaction paths (Talk / Gift) adjusting relationship affinity.
+        public bool TalkToNpc(string npcId)
+        {
+            if (!Npcs.TryGet(npcId, out var npc) || !npc.alive)
+                return false;
+            return Relationships.AdjustAffinity("player", npcId, 5);
+        }
+
+        public bool GiftNpc(string npcId, string itemId)
+        {
+            if (!Npcs.TryGet(npcId, out var npc) || !npc.alive)
+                return false;
+            if (!Inventory.TryRemove(Container.Bag, itemId, 1))
+                return false;
+            return Relationships.AdjustAffinity("player", npcId, 15);
+        }
+
+        // P13: Travel wired directly to Clock + Survival updates.
+        public bool TravelToRegion(string regionId, out float travelHours)
+        {
+            return Exploration.TryTravel(regionId, Inventory, out travelHours, h =>
+            {
+                Clock.AdvanceHours(h);
+                Survival.Tick(h, ToSurvivalWeather(Clock.Weather), Clock.IsNight,
+                    false, false, true, false);
+            });
+        }
+
+        // P14: Scheduled/condition-based crisis trigger linked to RegionalGridService.
+        public void EvaluateScheduledCrises()
+        {
+            if (Clock.Weather == WorldWeather.Cold)
+                Crises.Trigger(new ActiveCrisisEntry($"cold_d{Clock.Day}", CrisisKind.ColdSnap, 6f, 2, false, "outdoor"), Regions);
+            if (Clock.Day >= 5)
+                Crises.Trigger(new ActiveCrisisEntry("blackout_d5", CrisisKind.Blackout, 0f, 3, false, "home202"), Regions);
+        }
+
+        // P15: Automatic quest progression tied to real world state.
+        public void EvaluateQuestProgress()
+        {
+            if (BaseResources.HasAnyPower)
+                Quests.Advance("q_restore_power", 1, complete: true);
+            if (Building.CountByKind(BuildKind.Wall) > 0)
+                Quests.Advance("q_build_wall", 1, complete: true);
+            var discovered = Exploration.Capture();
+            for (int i = 0; i < discovered.Length; ++i)
+            {
+                if (string.Equals(discovered[i].regionId, "station", StringComparison.Ordinal) && discovered[i].discovered)
+                    Quests.Advance("q_discover_station", 1, complete: true);
+            }
         }
 
         private void Update()
