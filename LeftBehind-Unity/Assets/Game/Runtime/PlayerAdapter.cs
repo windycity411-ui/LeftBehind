@@ -7,6 +7,11 @@ namespace LeftBehind.Runtime
     {
         public GameSession session;
         public float mouseSensitivity = 2.0f;
+        public Animator characterAnimator;
+
+        private static readonly int AnimSpeed = Animator.StringToHash("Speed");
+        private static readonly int AnimMotionSpeed = Animator.StringToHash("MotionSpeed");
+        private static readonly int AnimGrounded = Animator.StringToHash("Grounded");
 
         private void Start()
         {
@@ -47,6 +52,15 @@ namespace LeftBehind.Runtime
             Vec3 pos = session.Player.Position;
             transform.position = new Vector3(pos.x, pos.y, pos.z);
             transform.rotation = Quaternion.Euler(0f, session.Player.YawDegrees, 0f);
+
+            if (characterAnimator != null)
+            {
+                bool sprinting = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                float targetSpeed = session.Player.IsMoving ? (sprinting ? 6.0f : 2.0f) : 0f;
+                characterAnimator.SetFloat(AnimSpeed, targetSpeed);
+                characterAnimator.SetFloat(AnimMotionSpeed, session.Player.IsMoving ? 1f : 0f);
+                characterAnimator.SetBool(AnimGrounded, true);
+            }
         }
     }
 }
