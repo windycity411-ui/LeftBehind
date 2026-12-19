@@ -8,7 +8,11 @@ namespace LeftBehind.Runtime
         public GameSession session;
         public float mouseSensitivity = 2.0f;
         public Animator characterAnimator;
+        public float cameraDistance = 4.2f;
+        public float cameraPivotHeight = 1.6f;
+        public float defaultPitchDegrees = 14f;
 
+        private Transform _camTransform;
         private static readonly int AnimSpeed = Animator.StringToHash("Speed");
         private static readonly int AnimMotionSpeed = Animator.StringToHash("MotionSpeed");
         private static readonly int AnimGrounded = Animator.StringToHash("Grounded");
@@ -16,6 +20,10 @@ namespace LeftBehind.Runtime
         private void Start()
         {
             EnsureVisualFallback();
+            var cam = GetComponentInChildren<Camera>();
+            if (cam != null)
+                _camTransform = cam.transform;
+
             if (session != null)
             {
                 session.EnsureInitialized();
@@ -60,7 +68,8 @@ namespace LeftBehind.Runtime
 
             session.EnsureInitialized();
 
-            if (!session.ShowInventoryPanel && !session.ShowCraftPanel && !session.MapModel.IsFullMapOpen)
+            bool uiOpen = session.ShowInventoryPanel || session.ShowCraftPanel || session.MapModel.IsFullMapOpen;
+            if (!uiOpen)
             {
                 float lookX = Input.GetAxis("Mouse X") * mouseSensitivity;
                 float lookY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
@@ -82,6 +91,17 @@ namespace LeftBehind.Runtime
             Vec3 pos = session.Player.Position;
             transform.position = new Vector3(pos.x, pos.y, pos.z);
             transform.rotation = Quaternion.Euler(0f, session.Player.YawDegrees, 0f);
+
+            // Apply vertical pitch to third-person camera orbiting around player shoulder pivot.
+            if (_camTransform != null)
+            {
+                float pitch = Mathf.Clamp(defaultPitchDegrees + session.Player.PitchDegrees, -45f, 70f);
+                Quaternion orbit = Quaternion.Euler(pitch, 0f, 0f);
+                Vector3 pivot = new Vector3(0f, cameraPivotHeight, 0f);
+                Vector3 offset = orbit * new Vector3(0f, 0f, -cameraDistance);
+                _camTransform.localPosition = pivot + offset;
+                _camTransform.localRotation = orbit;
+            }
 
             if (characterAnimator != null)
             {
