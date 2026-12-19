@@ -1,0 +1,1 @@
+{"name":"LeftBehind.UI","rootNamespace":"LeftBehind.UI","references":["LeftBehind.Core","LeftBehind.Player","LeftBehind.World","LeftBehind.Survival","LeftBehind.Simulation"],"noEngineReferences":true}
