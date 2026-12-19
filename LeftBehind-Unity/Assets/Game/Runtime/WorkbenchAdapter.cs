@@ -8,6 +8,7 @@ namespace LeftBehind.Runtime
         {
             session.ShowCookPanel = false;
             session.ShowCraftPanel = !session.ShowCraftPanel;
+            session.LastMessage = session.ShowCraftPanel ? "작업대 제작 메뉴 열림" : "작업대 제작 메뉴 닫힘";
             return true;
         }
     }

@@ -112,6 +112,13 @@ namespace LeftBehind.Runtime
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
+
+                // Allow pressing E again to close open workbench/cooktop panels.
+                if ((session.ShowCraftPanel || session.ShowCookPanel) && Input.GetKeyDown(KeyCode.E))
+                {
+                    session.ShowCraftPanel = false;
+                    session.ShowCookPanel = false;
+                }
             }
 
             session.Player.StepVertical(Time.deltaTime);

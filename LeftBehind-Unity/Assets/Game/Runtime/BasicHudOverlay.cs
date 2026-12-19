@@ -310,8 +310,8 @@ namespace LeftBehind.Runtime
 
         private void DrawCraftPanel()
         {
-            GUI.Box(new Rect(448, 120, 260, 220), "작업대 제작 — ESC 닫기");
-            if (GUI.Button(new Rect(618, 124, 82, 20), "닫기 (ESC)"))
+            GUI.Box(new Rect(448, 120, 340, 240), "작업대 제작 — E / ESC 닫기");
+            if (GUI.Button(new Rect(698, 124, 82, 20), "닫기 (ESC)"))
             {
                 session.ShowCraftPanel = false;
                 return;
@@ -321,19 +321,33 @@ namespace LeftBehind.Runtime
             {
                 if (!recipe.IsWorkbenchCraft)
                     continue;
-                if (GUI.Button(new Rect(458, y, 240, 24), recipe.DisplayName))
+                string costText = FormatRecipeCosts(recipe);
+                if (GUI.Button(new Rect(458, y, 320, 26), $"{recipe.DisplayName}  ({costText})"))
                 {
-                    session.Crafting.TryCraft(recipe.Id, session.Inventory, session.Skills, SkillStage.Studied, out bool ok, out _, out _);
-                    session.LastMessage = ok ? $"{recipe.DisplayName} 제작 완료" : $"{recipe.DisplayName} 재료 부족/실패";
+                    if (session.Skills.GetStage(recipe.SkillId) < SkillStage.Studied)
+                    {
+                        session.LastMessage = $"{recipe.DisplayName}: 기술({recipe.SkillId}) 미습득";
+                    }
+                    else if (!session.Crafting.HasIngredients(recipe, session.Inventory))
+                    {
+                        session.LastMessage = $"{recipe.DisplayName}: 재료 부족 ({costText})";
+                    }
+                    else
+                    {
+                        bool executed = session.Crafting.TryCraft(recipe.Id, session.Inventory, session.Skills, SkillStage.Studied, out bool ok, out _, out _);
+                        session.LastMessage = executed
+                            ? (ok ? $"{recipe.DisplayName} 제작 완료" : $"{recipe.DisplayName} 제작 실패 (재료 일부 소모)")
+                            : $"{recipe.DisplayName} 제작 불가 (가방 공간/상태 확인)";
+                    }
                 }
-                y += 26;
+                y += 30;
             }
         }
 
         private void DrawCookPanel()
         {
-            GUI.Box(new Rect(448, 120, 260, 200), "조리대 요리 — ESC 닫기");
-            if (GUI.Button(new Rect(618, 124, 82, 20), "닫기 (ESC)"))
+            GUI.Box(new Rect(448, 120, 340, 240), "조리대 요리 — E / ESC 닫기");
+            if (GUI.Button(new Rect(698, 124, 82, 20), "닫기 (ESC)"))
             {
                 session.ShowCookPanel = false;
                 return;
@@ -343,13 +357,39 @@ namespace LeftBehind.Runtime
             {
                 if (!recipe.IsCooking)
                     continue;
-                if (GUI.Button(new Rect(458, y, 240, 24), recipe.DisplayName))
+                string costText = FormatRecipeCosts(recipe);
+                if (GUI.Button(new Rect(458, y, 320, 26), $"{recipe.DisplayName}  ({costText})"))
                 {
-                    session.Crafting.TryCook(recipe.Id, session.Inventory, session.Skills, out bool ok, out _, out _);
-                    session.LastMessage = ok ? $"{recipe.DisplayName} 요리 완료" : $"{recipe.DisplayName} 재료 부족/실패";
+                    if (session.Skills.GetStage(recipe.SkillId) < SkillStage.Studied)
+                    {
+                        session.LastMessage = $"{recipe.DisplayName}: 기술({recipe.SkillId}) 미습득";
+                    }
+                    else if (!session.Crafting.HasIngredients(recipe, session.Inventory))
+                    {
+                        session.LastMessage = $"{recipe.DisplayName}: 재료 부족 ({costText})";
+                    }
+                    else
+                    {
+                        bool executed = session.Crafting.TryCook(recipe.Id, session.Inventory, session.Skills, out bool ok, out _, out _);
+                        session.LastMessage = executed
+                            ? (ok ? $"{recipe.DisplayName} 요리 완료" : $"{recipe.DisplayName} 요리 실패 (탄 밥)")
+                            : $"{recipe.DisplayName} 요리 불가 (가방 공간/상태 확인)";
+                    }
                 }
-                y += 26;
+                y += 30;
             }
+        }
+
+        private string FormatRecipeCosts(RecipeDef recipe)
+        {
+            var parts = new string[recipe.Inputs.Length];
+            for (int i = 0; i < recipe.Inputs.Length; ++i)
+            {
+                var input = recipe.Inputs[i];
+                int have = session.Inventory.Count(Container.Bag, input.itemId);
+                parts[i] = $"{ItemDisplayNames.Get(input.itemId)} {have}/{input.count}";
+            }
+            return string.Join(", ", parts);
         }
 
         private void DrawFeaturePanel()
