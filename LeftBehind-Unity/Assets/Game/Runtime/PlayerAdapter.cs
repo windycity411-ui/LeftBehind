@@ -360,5 +360,103 @@ namespace LeftBehind.Runtime
                 return true;
             return false;
         }
+
+        // Moves the player to the nearest safe spot on the same floor if a loaded save overlaps a wall, parapet, or closed door.
+        public bool EnsureSafePositionAfterLoad()
+        {
+            if (session == null)
+                return false;
+
+            Physics.SyncTransforms();
+            Vec3 p = session.Player.Position;
+            Vector3 pos = new Vector3(p.x, p.y, p.z);
+            float origFootY = pos.y - _footOffset;
+
+            if (!IsOverlappingBlocker(pos))
+            {
+                transform.position = pos;
+                return false;
+            }
+
+            // Search expanding rings on the same floor for the closest overlap-free spot with solid ground underneath.
+            float[] radii = { 0.55f, 0.9f, 1.3f, 1.8f, 2.4f, 3.0f };
+            const int directions = 12;
+            for (int r = 0; r < radii.Length; ++r)
+            {
+                float radius = radii[r];
+                for (int d = 0; d < directions; ++d)
+                {
+                    float ang = (d * 360f / directions) * Mathf.Deg2Rad;
+                    float cx = pos.x + Mathf.Cos(ang) * radius;
+                    float cz = pos.z + Mathf.Sin(ang) * radius;
+                    if (!TryFindSameFloorY(cx, cz, origFootY, out float floorY))
+                        continue;
+
+                    Vector3 candidate = new Vector3(cx, floorY + _footOffset, cz);
+                    if (!IsOverlappingBlocker(candidate))
+                    {
+                        session.Player.Teleport(new Vec3(candidate.x, candidate.y, candidate.z), session.Player.YawDegrees);
+                        session.Player.GroundY = candidate.y;
+                        transform.position = candidate;
+                        session.LastMessage = "저장 위치가 벽/문과 겹쳐 안전한 위치로 이동했습니다.";
+                        return true;
+                    }
+                }
+            }
+
+            transform.position = pos;
+            return false;
+        }
+
+        private bool IsOverlappingBlocker(Vector3 pos)
+        {
+            float footY = pos.y - _footOffset;
+            Vector3 p1 = new Vector3(pos.x, footY + collisionRadius + 0.30f, pos.z);
+            Vector3 p2 = new Vector3(pos.x, footY + Mathf.Max(collisionRadius + 0.45f, collisionHeight - collisionRadius), pos.z);
+
+            Collider[] cols = Physics.OverlapCapsule(p1, p2, collisionRadius, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < cols.Length; ++i)
+            {
+                var c = cols[i];
+                if (c == null || !c.enabled)
+                    continue;
+                Transform ht = c.transform;
+                if (ht == transform || ht.IsChildOf(transform))
+                    continue;
+                if (IsHorizontalBlockerName(c.gameObject.name))
+                    return true;
+            }
+            return false;
+        }
+
+        private bool TryFindSameFloorY(float x, float z, float origFootY, out float floorY)
+        {
+            floorY = origFootY;
+            Vector3 origin = new Vector3(x, origFootY + 0.8f, z);
+            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 1.8f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.NegativeInfinity;
+            bool found = false;
+            for (int i = 0; i < hits.Length; ++i)
+            {
+                var h = hits[i];
+                if (h.collider == null || h.collider.transform == transform || h.collider.transform.IsChildOf(transform))
+                    continue;
+                string hitName = h.collider.gameObject.name;
+                if (hitName.StartsWith("Wall_") || hitName.StartsWith("Parapet_") ||
+                    hitName.StartsWith("StairDivider_") || hitName.StartsWith("RoomDoor_") ||
+                    hitName.StartsWith("FrontDoor_") || hitName == "Roof")
+                    continue;
+                if (h.normal.y < 0.45f)
+                    continue;
+                if (Mathf.Abs(h.point.y - origFootY) <= 0.65f && h.point.y > bestY)
+                {
+                    bestY = h.point.y;
+                    found = true;
+                }
+            }
+            if (found)
+                floorY = bestY;
+            return found;
+        }
     }
 }

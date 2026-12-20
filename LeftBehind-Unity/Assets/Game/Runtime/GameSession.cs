@@ -683,6 +683,7 @@ namespace LeftBehind.Runtime
 
             Interaction.RestoreConsumed(data.consumedActors);
             SyncPickupVisuals();
+            SyncQuestItemVisuals();
 
             // Chloe #1: Sync runtime RooftopPlanter CropPlotService instances before restoring cropPlots.
             var desiredPlanters = new HashSet<string>(StringComparer.Ordinal);
@@ -736,6 +737,14 @@ namespace LeftBehind.Runtime
 
             // Chloe #2: Ensure default NPC/offers/regions/quests exist on older saves without overwriting.
             EnsureDefaultContent();
+
+            var playerAdapter = FindFirstObjectByType<PlayerAdapter>();
+            if (playerAdapter != null)
+            {
+                playerAdapter.EnsureInteractionFilter();
+                playerAdapter.EnsureSafePositionAfterLoad();
+            }
+
             LastLoadError = string.Empty;
             return true;
         }
@@ -805,6 +814,18 @@ namespace LeftBehind.Runtime
 
                 p.RestoreCount(Interaction.IsConsumed(p.TargetId) ? 0 :
                     _pickupRemaining.TryGetValue(p.TargetId, out int rem) ? rem : (int?)null);
+            }
+        }
+
+        private void SyncQuestItemVisuals()
+        {
+            var items = FindObjectsByType<QuestItemAdapter>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < items.Length; ++i)
+            {
+                var q = items[i];
+                if (q == null || q.session != this)
+                    continue;
+                q.gameObject.SetActive(!Interaction.IsConsumed(q.TargetId));
             }
         }
 
