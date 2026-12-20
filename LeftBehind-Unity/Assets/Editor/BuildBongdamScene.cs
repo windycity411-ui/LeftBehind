@@ -155,7 +155,7 @@ public static class BuildBongdamScene
             // Simple roadside street trees along major boulevards
             if (w >= 6.0f && len >= 28f)
             {
-                Vector3 dir = rot * Vector3.right;
+                Vector3 roadDir = rot * Vector3.right;
                 Vector3 right = rot * Vector3.forward;
                 float sideOffset = w * 0.5f + 2.2f;
                 int count = Mathf.Min(4, Mathf.Max(1, Mathf.FloorToInt(len / 28f)));
@@ -163,7 +163,7 @@ public static class BuildBongdamScene
                 {
                     float along = ((t + 0.5f) / count - 0.5f) * (len * 0.8f);
                     float side = (t % 2 == 0) ? sideOffset : -sideOffset;
-                    SpawnSimpleTree(foliageRoot.transform, center + dir * along + right * side, trunkMat, leafMat);
+                    SpawnSimpleTree(foliageRoot.transform, center + roadDir * along + right * side, trunkMat, leafMat);
                 }
             }
         }
