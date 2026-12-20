@@ -45,6 +45,7 @@ namespace LeftBehind.Player
     public sealed class InteractionService
     {
         public float MaxInteractRange { get; set; } = 3.0f; // 3m (UE 300cm equivalent)
+        public Func<Vec3, IInteractableTarget, bool> CanReachTarget { get; set; }
 
         private readonly List<IInteractableTarget> _targets = new List<IInteractableTarget>();
         private readonly HashSet<string> _consumedIds = new HashSet<string>(StringComparer.Ordinal);
@@ -84,6 +85,8 @@ namespace LeftBehind.Player
             {
                 IInteractableTarget t = _targets[i];
                 if (t == null || IsConsumed(t.TargetId) || !t.CanInteract(actorId))
+                    continue;
+                if (CanReachTarget != null && !CanReachTarget(actorPosition, t))
                     continue;
 
                 float distSqr = actorPosition.SqrDistanceTo(t.Position);

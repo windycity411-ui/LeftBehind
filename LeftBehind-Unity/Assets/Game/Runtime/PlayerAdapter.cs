@@ -11,6 +11,8 @@ namespace LeftBehind.Runtime
         public float cameraDistance = 4.2f;
         public float cameraPivotHeight = 1.6f;
         public float defaultPitchDegrees = 14f;
+        public float collisionRadius = 0.35f;
+        public float collisionHeight = 1.75f;
 
         private Transform _camTransform;
         private float _footOffset;
@@ -30,10 +32,60 @@ namespace LeftBehind.Runtime
             if (session != null)
             {
                 session.EnsureInitialized();
+                EnsureInteractionFilter();
                 Vector3 p = transform.position;
                 session.Player.GroundY = p.y;
                 session.Player.Teleport(new Vec3(p.x, p.y, p.z), transform.eulerAngles.y);
             }
+        }
+
+        public void EnsureInteractionFilter()
+        {
+            if (session == null || session.Interaction == null)
+                return;
+            session.Interaction.CanReachTarget = CanReachTarget;
+        }
+
+        public bool CanReachTarget(Vec3 actorPosition, IInteractableTarget target)
+        {
+            if (target == null)
+                return false;
+
+            float actorFootY = actorPosition.y - _footOffset;
+            float targetY = target.Position.y;
+            // Reject targets on a different floor (floor height is 3.2m; same-floor props lie within ~1.4m).
+            if (Mathf.Abs(targetY - actorFootY) > 1.85f)
+                return false;
+
+            Vector3 origin = new Vector3(actorPosition.x, actorFootY + 1.1f, actorPosition.z);
+            Vector3 targetPoint = new Vector3(target.Position.x, targetY + 0.55f, target.Position.z);
+            if (target is RoomDoorAdapter door && door.pivot != null)
+            {
+                var panelCol = door.pivot.GetComponentInChildren<Collider>(true);
+                if (panelCol != null)
+                    targetPoint = panelCol.bounds.center;
+            }
+            Vector3 delta = targetPoint - origin;
+            float dist = delta.magnitude;
+            if (dist <= 0.1f)
+                return true;
+
+            Transform targetTransform = (target as Component)?.transform;
+            RaycastHit[] hits = Physics.RaycastAll(origin, delta / dist, dist, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; ++i)
+            {
+                var h = hits[i];
+                if (h.collider == null)
+                    continue;
+                Transform ht = h.collider.transform;
+                if (ht == transform || ht.IsChildOf(transform))
+                    continue;
+                if (targetTransform != null && (ht == targetTransform || ht.IsChildOf(targetTransform)))
+                    continue;
+                if (IsHorizontalBlockerName(h.collider.gameObject.name))
+                    return false;
+            }
+            return true;
         }
 
         public void EnsureVisualFallback()
@@ -100,7 +152,13 @@ namespace LeftBehind.Runtime
                 // Default to run; hold Shift to walk.
                 bool walk = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
                 run = !walk;
+                Vec3 prevPos = session.Player.Position;
                 session.Player.MoveLocal(forward, right, Time.deltaTime, run);
+                Vec3 desiredPos = session.Player.Position;
+                Vector3 resolved = ResolveHorizontalMove(
+                    new Vector3(prevPos.x, prevPos.y, prevPos.z),
+                    new Vector3(desiredPos.x, desiredPos.y, desiredPos.z));
+                session.Player.SetHorizontalImmediate(resolved.x, resolved.z);
 
                 if (Input.GetKeyDown(KeyCode.Space))
                     session.Player.TryJump();
@@ -194,6 +252,113 @@ namespace LeftBehind.Runtime
             {
                 session.Player.SetHeightImmediate(targetGroundY);
             }
+        }
+
+        // Sub-stepped capsule cast with wall-sliding so walk/run/jump/diagonal movement never tunnels through walls or closed doors.
+        public Vector3 ResolveHorizontalMove(Vector3 fromPos, Vector3 desiredPos)
+        {
+            Vector3 delta = new Vector3(desiredPos.x - fromPos.x, 0f, desiredPos.z - fromPos.z);
+            float totalDist = delta.magnitude;
+            if (totalDist < 0.0001f)
+                return fromPos;
+
+            Vector3 current = fromPos;
+            const float maxStep = 0.22f;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(totalDist / maxStep));
+            Vector3 stepDelta = delta / steps;
+
+            for (int s = 0; s < steps; ++s)
+            {
+                Vector3 next = SlideSingleStep(current, stepDelta);
+                current = next;
+            }
+            return current;
+        }
+
+        private Vector3 SlideSingleStep(Vector3 pos, Vector3 move)
+        {
+            if (move.sqrMagnitude < 1e-8f)
+                return pos;
+
+            if (!IsBlockedAlong(pos, move, out Vector3 hitNormal, out float hitDist))
+                return pos + move;
+
+            // Advance just shy of contact, then slide remaining delta along the wall tangent.
+            Vector3 dir = move.normalized;
+            float safeAdvance = Mathf.Max(0f, hitDist - 0.02f);
+            Vector3 afterAdvance = pos + dir * safeAdvance;
+            Vector3 remaining = move - dir * safeAdvance;
+
+            hitNormal.y = 0f;
+            if (hitNormal.sqrMagnitude > 0.0001f)
+            {
+                hitNormal.Normalize();
+                Vector3 slid = remaining - hitNormal * Vector3.Dot(remaining, hitNormal);
+                if (slid.sqrMagnitude > 1e-8f && !IsBlockedAlong(afterAdvance, slid, out _, out _))
+                    return afterAdvance + slid;
+            }
+
+            // Axis-separated fallback for tight corners.
+            Vector3 moveX = new Vector3(move.x, 0f, 0f);
+            if (moveX.sqrMagnitude > 1e-8f && !IsBlockedAlong(pos, moveX, out _, out _))
+                return pos + moveX;
+            Vector3 moveZ = new Vector3(0f, 0f, move.z);
+            if (moveZ.sqrMagnitude > 1e-8f && !IsBlockedAlong(pos, moveZ, out _, out _))
+                return pos + moveZ;
+
+            return afterAdvance;
+        }
+
+        private bool IsBlockedAlong(Vector3 pos, Vector3 move, out Vector3 nearestNormal, out float nearestDist)
+        {
+            nearestNormal = Vector3.zero;
+            nearestDist = float.PositiveInfinity;
+
+            float dist = move.magnitude;
+            if (dist < 1e-5f)
+                return false;
+
+            float footY = pos.y - _footOffset;
+            // Lift bottom sphere above floor slab / stair slope so stairs remain smoothly walkable.
+            Vector3 p1 = new Vector3(pos.x, footY + collisionRadius + 0.30f, pos.z);
+            Vector3 p2 = new Vector3(pos.x, footY + Mathf.Max(collisionRadius + 0.45f, collisionHeight - collisionRadius), pos.z);
+
+            RaycastHit[] hits = Physics.CapsuleCastAll(p1, p2, collisionRadius, move / dist, dist + 0.02f, ~0, QueryTriggerInteraction.Ignore);
+            bool blocked = false;
+            for (int i = 0; i < hits.Length; ++i)
+            {
+                var h = hits[i];
+                if (h.collider == null || !h.collider.enabled)
+                    continue;
+                Transform ht = h.collider.transform;
+                if (ht == transform || ht.IsChildOf(transform))
+                    continue;
+                if (!IsHorizontalBlockerName(h.collider.gameObject.name))
+                    continue;
+                // Ignore near-horizontal floor/ramp faces even if somehow misnamed.
+                if (Mathf.Abs(h.normal.y) > 0.7f)
+                    continue;
+                if (h.distance < nearestDist)
+                {
+                    nearestDist = h.distance;
+                    nearestNormal = h.normal;
+                    blocked = true;
+                }
+            }
+            return blocked;
+        }
+
+        public static bool IsHorizontalBlockerName(string objName)
+        {
+            if (string.IsNullOrEmpty(objName))
+                return false;
+            if (objName.StartsWith("Wall_") || objName.StartsWith("Parapet_"))
+                return true;
+            if (objName.StartsWith("RoomDoor_") || objName.StartsWith("FrontDoor_"))
+                return true;
+            if (objName.StartsWith("Building_") && objName != "Building_202_Prototype")
+                return true;
+            return false;
         }
     }
 }

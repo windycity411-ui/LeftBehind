@@ -119,6 +119,11 @@ namespace LeftBehind.Player
             Position = new Vec3(Position.x, y, Position.z);
         }
 
+        public void SetHorizontalImmediate(float x, float z)
+        {
+            Position = new Vec3(x, Position.y, z);
+        }
+
         public void Teleport(Vec3 position, float yawDegrees)
         {
             Position = position;

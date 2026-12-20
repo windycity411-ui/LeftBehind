@@ -38,9 +38,59 @@ namespace LeftBehind.Runtime
         {
             isOpen = !isOpen;
             SetCollidersEnabled(!isOpen);
+            if (!isOpen)
+                PushPlayerOutIfOverlapping();
             if (session != null)
                 session.LastMessage = isOpen ? $"{doorLabel} 열림" : $"{doorLabel} 닫힘";
             return true;
+        }
+
+        // Prevents trapping the player inside the door panel when closing while standing on the threshold.
+        private void PushPlayerOutIfOverlapping()
+        {
+            if (session == null || _colliders == null)
+                return;
+            var player = FindFirstObjectByType<PlayerAdapter>();
+            if (player == null)
+                return;
+
+            Vector3 playerPos = new Vector3(session.Player.Position.x, session.Player.Position.y, session.Player.Position.z);
+            const float clearance = 0.55f;
+
+            for (int i = 0; i < _colliders.Length; ++i)
+            {
+                var col = _colliders[i];
+                if (col == null || !col.enabled)
+                    continue;
+
+                Bounds expanded = col.bounds;
+                expanded.Expand(new Vector3(clearance, 0.2f, clearance));
+                if (!expanded.Contains(new Vector3(playerPos.x, col.bounds.center.y, playerPos.z)))
+                    continue;
+
+                // Push perpendicular to the thin face of the door panel onto whichever side the player is closer to.
+                Transform pt = col.transform;
+                Vector3 localScale = pt.lossyScale;
+                Vector3 pushNormal = (localScale.x <= localScale.z) ? pt.right : pt.forward;
+                pushNormal.y = 0f;
+                if (pushNormal.sqrMagnitude < 0.001f)
+                    pushNormal = Vector3.right;
+                pushNormal.Normalize();
+
+                Vector3 delta = playerPos - col.bounds.center;
+                delta.y = 0f;
+                float side = Vector3.Dot(delta, pushNormal) >= 0f ? 1f : -1f;
+                float halfThin = Mathf.Min(localScale.x, localScale.z) * 0.5f;
+                float pushDist = halfThin + clearance + 0.05f;
+                Vector3 tangent = Vector3.Cross(Vector3.up, pushNormal);
+                float along = Vector3.Dot(delta, tangent);
+                Vector3 resolved = new Vector3(col.bounds.center.x, playerPos.y, col.bounds.center.z)
+                    + pushNormal * (side * pushDist) + tangent * along;
+
+                session.Player.SetHorizontalImmediate(resolved.x, resolved.z);
+                player.transform.position = new Vector3(resolved.x, playerPos.y, resolved.z);
+                break;
+            }
         }
 
         private void ApplyImmediate()
