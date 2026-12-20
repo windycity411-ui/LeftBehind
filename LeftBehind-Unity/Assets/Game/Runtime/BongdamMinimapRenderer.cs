@@ -32,14 +32,38 @@ namespace LeftBehind.Runtime
                 return;
             _triedLoad = true;
 
+            string imgPath = Path.Combine(Application.dataPath, "Game", "World", "village_map_ground.jpg");
             string path = Path.Combine(Application.dataPath, "Game", "World", "bongdam_blockout.json");
-            if (!File.Exists(path))
-                return;
 
             try
             {
-                _data = JsonUtility.FromJson<MapData>(File.ReadAllText(path));
-                if (_data == null || _data.buildings == null || _data.roads == null)
+                if (File.Exists(path))
+                {
+                    _data = JsonUtility.FromJson<MapData>(File.ReadAllText(path));
+                    if (_data != null && _data.sizeM > 10f)
+                        _halfSpanM = _data.sizeM * 0.5f * MapScale;
+                }
+
+                // Prefer the painted textured village map artwork when available.
+                if (File.Exists(imgPath))
+                {
+                    byte[] bytes = File.ReadAllBytes(imgPath);
+                    var imgTex = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+                    {
+                        filterMode = FilterMode.Bilinear,
+                        wrapMode = TextureWrapMode.Clamp
+                    };
+                    if (ImageConversion.LoadImage(imgTex, bytes, markNonReadable: true))
+                    {
+                        _texture = imgTex;
+                        if (_data == null)
+                            _data = new MapData { sizeM = 1000f, buildings = Array.Empty<BuildingEntry>(), roads = Array.Empty<RoadEntry>() };
+                        return;
+                    }
+                    UnityEngine.Object.Destroy(imgTex);
+                }
+
+                if (!File.Exists(path) || _data == null || _data.buildings == null || _data.roads == null)
                     return;
 
                 _halfSpanM = (_data.sizeM > 10f ? _data.sizeM : 1000f) * 0.5f * MapScale;

@@ -71,38 +71,101 @@ public static class BuildBongdamScene
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        // Scaled ground (1000m * MapScale = 500m x 500m)
+        // Scaled ground (1000m * MapScale = 500m x 500m) textured with village_map_ground.jpg
         float size = (data.sizeM > 10f ? data.sizeM : 1000f) * MapScale;
         var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
         ground.name = "Ground_Bongdam";
         ground.transform.position = Vector3.zero;
+        // Unity Plane UVs point -X/-Z by default; rotate 180 deg Y so North (+Z) matches top of texture.
+        ground.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
         ground.transform.localScale = new Vector3(size / 10f, 1f, size / 10f);
-        ground.GetComponent<Renderer>().sharedMaterial = CreateMat("Bongdam_Ground", new Color(0.28f, 0.30f, 0.27f));
+        var groundMat = CreateMat("Village_Ground", new Color(0.92f, 0.92f, 0.90f));
+        if (groundMat.HasProperty("_Smoothness"))
+            groundMat.SetFloat("_Smoothness", 0.06f);
+        var groundTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/World/village_map_ground.jpg");
+        if (groundTex != null)
+            groundMat.mainTexture = groundTex;
+        else
+            groundMat.color = new Color(0.28f, 0.35f, 0.24f);
+        ground.GetComponent<Renderer>().sharedMaterial = groundMat;
 
         var lightGo = new GameObject("Directional Light");
         var light = lightGo.AddComponent<Light>();
         light.type = LightType.Directional;
-        light.intensity = 1.2f;
+        light.intensity = 1.25f;
+        light.color = new Color(1.0f, 0.96f, 0.88f);
         lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
 
-        var roadMat = CreateMat("Bongdam_Road", new Color(0.16f, 0.16f, 0.18f));
-        var aptMat = CreateMat("Bongdam_Apartment", new Color(0.72f, 0.70f, 0.66f));
-        var shopMat = CreateMat("Bongdam_Commercial", new Color(0.62f, 0.66f, 0.70f));
-        var landmarkMat = CreateMat("Bongdam_Landmark", new Color(0.85f, 0.58f, 0.25f));
+        var roadMat = CreateMat("Village_Road_Asphalt", new Color(0.19f, 0.20f, 0.22f));
+        var laneMat = CreateMat("Village_Road_Lane", new Color(0.76f, 0.68f, 0.40f));
+        var vergeMat = CreateMat("Village_Road_Verge", new Color(0.28f, 0.34f, 0.22f));
+        var aptMat = CreateMat("Village_Apartment", new Color(0.72f, 0.70f, 0.66f));
+        var shopMat = CreateMat("Village_Commercial", new Color(0.62f, 0.66f, 0.70f));
+        var landmarkMat = CreateMat("Village_Landmark", new Color(0.85f, 0.58f, 0.25f));
+        if (roadMat.HasProperty("_Smoothness")) roadMat.SetFloat("_Smoothness", 0.10f);
+        if (vergeMat.HasProperty("_Smoothness")) vergeMat.SetFloat("_Smoothness", 0.05f);
 
-        // Roads (scaled by MapScale)
-        var roadsRoot = new GameObject("OSM_Roads");
+        // Roads (scaled by MapScale) with green shoulder verge + asphalt surface + subtle center line
+        var roadsRoot = new GameObject("Village_Roads");
+        var foliageRoot = new GameObject("Village_Greenery");
+        var trunkMat = CreateMat("Tree_Trunk", new Color(0.32f, 0.24f, 0.16f));
+        var leafMat = CreateMat("Tree_Canopy", new Color(0.24f, 0.38f, 0.20f));
+
         for (int i = 0; i < data.roads.Length; ++i)
         {
             var r = data.roads[i];
+            float len = r.len * MapScale;
+            float w = Mathf.Max(2.0f, r.w * MapScale);
+            Quaternion rot = Quaternion.Euler(0f, r.yaw, 0f);
+            Vector3 center = new Vector3(r.x * MapScale, 0f, r.z * MapScale);
+
+            // Soft green roadside verge
+            var verge = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            verge.name = "RoadVerge_" + i;
+            verge.transform.SetParent(roadsRoot.transform, false);
+            verge.transform.position = center + new Vector3(0f, 0.01f, 0f);
+            verge.transform.rotation = rot;
+            verge.transform.localScale = new Vector3(len + 0.8f, 0.02f, w + 3.2f);
+            verge.GetComponent<Renderer>().sharedMaterial = vergeMat;
+            UnityEngine.Object.DestroyImmediate(verge.GetComponent<Collider>());
+
+            // Asphalt roadbed
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "Road_" + i;
             go.transform.SetParent(roadsRoot.transform, false);
-            go.transform.position = new Vector3(r.x * MapScale, 0.02f, r.z * MapScale);
-            go.transform.rotation = Quaternion.Euler(0f, r.yaw, 0f);
-            go.transform.localScale = new Vector3(r.len * MapScale, 0.04f, Mathf.Max(1.0f, r.w * MapScale));
+            go.transform.position = center + new Vector3(0f, 0.025f, 0f);
+            go.transform.rotation = rot;
+            go.transform.localScale = new Vector3(len, 0.03f, w);
             go.GetComponent<Renderer>().sharedMaterial = roadMat;
             UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
+
+            // Weathered center lane line on wide arterial roads
+            if (w >= 5.5f && len >= 8f)
+            {
+                var line = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                line.name = "RoadLane_" + i;
+                line.transform.SetParent(roadsRoot.transform, false);
+                line.transform.position = center + new Vector3(0f, 0.044f, 0f);
+                line.transform.rotation = rot;
+                line.transform.localScale = new Vector3(len - 1.5f, 0.008f, 0.18f);
+                line.GetComponent<Renderer>().sharedMaterial = laneMat;
+                UnityEngine.Object.DestroyImmediate(line.GetComponent<Collider>());
+            }
+
+            // Simple roadside street trees along major boulevards
+            if (w >= 6.0f && len >= 28f)
+            {
+                Vector3 dir = rot * Vector3.right;
+                Vector3 right = rot * Vector3.forward;
+                float sideOffset = w * 0.5f + 2.2f;
+                int count = Mathf.Min(4, Mathf.Max(1, Mathf.FloorToInt(len / 28f)));
+                for (int t = 0; t < count; ++t)
+                {
+                    float along = ((t + 0.5f) / count - 0.5f) * (len * 0.8f);
+                    float side = (t % 2 == 0) ? sideOffset : -sideOffset;
+                    SpawnSimpleTree(foliageRoot.transform, center + dir * along + right * side, trunkMat, leafMat);
+                }
+            }
         }
 
         // Buildings (scaled positions & footprints; heights capped to 4F apt / 2F commercial)
@@ -400,6 +463,29 @@ public static class BuildBongdamScene
         go.transform.localScale = scale;
         go.GetComponent<Renderer>().sharedMaterial = mat;
         return go;
+    }
+
+    private static void SpawnSimpleTree(Transform parent, Vector3 pos, Material trunkMat, Material leafMat)
+    {
+        var tree = new GameObject("Tree");
+        tree.transform.SetParent(parent, false);
+        tree.transform.position = pos;
+
+        var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        trunk.name = "Trunk";
+        trunk.transform.SetParent(tree.transform, false);
+        trunk.transform.localPosition = new Vector3(0f, 1.3f, 0f);
+        trunk.transform.localScale = new Vector3(0.32f, 1.3f, 0.32f);
+        trunk.GetComponent<Renderer>().sharedMaterial = trunkMat;
+        UnityEngine.Object.DestroyImmediate(trunk.GetComponent<Collider>());
+
+        var canopy = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        canopy.name = "Canopy";
+        canopy.transform.SetParent(tree.transform, false);
+        canopy.transform.localPosition = new Vector3(0f, 3.1f, 0f);
+        canopy.transform.localScale = new Vector3(2.4f, 2.0f, 2.4f);
+        canopy.GetComponent<Renderer>().sharedMaterial = leafMat;
+        UnityEngine.Object.DestroyImmediate(canopy.GetComponent<Collider>());
     }
 
     private static Material CreateMat(string name, Color color)
