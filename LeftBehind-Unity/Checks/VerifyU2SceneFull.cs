@@ -95,13 +95,24 @@ public static class VerifyU2SceneFull
             Check(plot.Harvest(session.Inventory, session.Skills, out string prod, out int qty, out _), "harvest veg");
             Check(prod == "Vegetables" && (qty == 9 || qty == 6), "veg harvest yield 9 or 6");
 
-            // Craft & Cook (deterministic high skill chance: add knowledge so success is guaranteed).
-            session.Skills.LearnFromRelic("Welding", "용접", 10);
-            session.Skills.LearnFromRelic("Cooking", "요리", 10);
-            Check(session.Crafting.TryCraft("CraftPlank", session.Inventory, session.Skills, SkillStage.Studied, out bool cOk, out string cOut, out int cQty) && cOk, "craft plank");
+            // Craft & Cook: use deterministic RNG only inside this test so real game 95% cap stays unchanged.
+            var detSkills = new SkillService(() => 0.1f);
+            detSkills.TryRestore(session.Skills.Capture());
+            detSkills.LearnFromRelic("Welding", "용접", 10);
+            detSkills.LearnFromRelic("Cooking", "요리", 10);
+            Check(session.Crafting.TryCraft("CraftPlank", session.Inventory, detSkills, SkillStage.Studied, out bool cOk, out string cOut, out int cQty) && cOk, "craft plank");
             Check(cOut == "WoodPlank" && cQty == 2, "crafted 2 planks");
-            Check(session.Crafting.TryCook("NoodleSoup", session.Inventory, session.Skills, out bool kOk, out string kOut, out int kQty) && kOk, "cook noodle soup");
+            Check(session.Crafting.TryCook("NoodleSoup", session.Inventory, detSkills, out bool kOk, out string kOut, out int kQty) && kOk, "cook noodle soup");
             Check(kOut == "NoodleSoup" && kQty == 1, "cooked 1 noodle soup");
+            session.Skills.TryRestore(detSkills.Capture());
+
+            // Also verify deterministic failure path on a separate SkillService (leaves session inventory untouched).
+            var failSkills = new SkillService(() => 0.99f);
+            failSkills.LearnFromRelic("Cooking", "요리", 1);
+            var failInv = new LeftBehind.Inventory.InventoryService();
+            failInv.Add(Container.Bag, "Rice", 1);
+            Check(session.Crafting.TryCook("CookedRice", failInv, failSkills, out bool failOk, out string failOut, out int failQty) && !failOk, "deterministic cook failure executed");
+            Check(failOut == "BurntRice" && failQty == 1, "cook failure yields BurntRice");
 
             // Re-plant a crop so we also verify planted state persists across reload.
             Check(plot.Plant(session.Inventory, session.Skills, false), "replant veg");

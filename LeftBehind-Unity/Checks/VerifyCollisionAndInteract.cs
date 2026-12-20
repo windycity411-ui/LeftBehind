@@ -154,6 +154,53 @@ public static class VerifyCollisionAndInteract
         Check(CheckStairHeight(player, o.x + 5.3f, o.z + 0.25f, 2.4f + footOffset, out float h2) && h2 > 1.8f && h2 < 2.9f,
             $"1->2F upper stair slope walkable (h={h2:F2})");
 
+        // 7. Verify all 5 doors: full open -> stand on original closed threshold (center & both sides) -> close -> full close rotation -> NO OverlapCapsule.
+        string[] doorIds = { "RoomDoor_1F", "RoomDoor_2F", "RoomDoor_3F", "RoomDoor_4F", "FrontDoor_1F" };
+        var startFn = typeof(RoomDoorAdapter).GetMethod("Start", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        foreach (var dId in doorIds)
+        {
+            var d = GameObject.Find(dId)?.GetComponent<RoomDoorAdapter>();
+            Check(d != null, $"Door {dId} present");
+            startFn?.Invoke(d, null);
+            d.isOpen = false;
+            d.ApplyImmediate();
+
+            var panelCol = d.pivot.GetComponentInChildren<Collider>(true);
+            Check(panelCol != null, $"Door {dId} panel collider present");
+            Vector3 closedCenter = panelCol.bounds.center;
+            float floorY = d.transform.position.y;
+            Vector3[] testOffsets = { Vector3.zero, new Vector3(0.1f, 0f, 0f), new Vector3(-0.1f, 0f, 0f), new Vector3(0f, 0f, 0.1f), new Vector3(0f, 0f, -0.1f) };
+
+            foreach (var off in testOffsets)
+            {
+                // Open completely
+                d.isOpen = false;
+                d.ApplyImmediate();
+                Check(d.TryInteract("player") && d.isOpen, $"{dId} opened");
+                d.ApplyImmediate();
+
+                // Stand on original closed doorway threshold
+                Vector3 thresholdPos = new Vector3(closedCenter.x + off.x, floorY + footOffset, closedCenter.z + off.z);
+                session.Player.Teleport(new Vec3(thresholdPos.x, thresholdPos.y, thresholdPos.z), 0f);
+                player.transform.position = thresholdPos;
+                Physics.SyncTransforms();
+
+                // Close via E interaction, then snap to final closed rotation and check OverlapCapsule
+                Check(d.TryInteract("player") && !d.isOpen, $"{dId} closed");
+                d.ApplyImmediate();
+
+                Vector3 finalPos = new Vector3(session.Player.Position.x, session.Player.Position.y, session.Player.Position.z);
+                float pfY = finalPos.y - footOffset;
+                Vector3 capP1 = new Vector3(finalPos.x, pfY + player.collisionRadius + 0.30f, finalPos.z);
+                Vector3 capP2 = new Vector3(finalPos.x, pfY + Mathf.Max(player.collisionRadius + 0.45f, player.collisionHeight - player.collisionRadius), finalPos.z);
+                Collider[] overlaps = Physics.OverlapCapsule(capP1, capP2, player.collisionRadius, ~0, QueryTriggerInteraction.Ignore);
+                bool hitPanel = false;
+                foreach (var ov in overlaps)
+                    if (ov == panelCol) hitPanel = true;
+                Check(!hitPanel, $"{dId} final closed pose must not overlap player (offset={off}, final={finalPos}, center={closedCenter})");
+            }
+        }
+
         Debug.Log("COLLISION AND INTERACT PASS " + Application.unityVersion);
     }
 

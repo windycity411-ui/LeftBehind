@@ -39,10 +39,31 @@ namespace LeftBehind.Runtime
             isOpen = !isOpen;
             SetCollidersEnabled(!isOpen);
             if (!isOpen)
-                PushPlayerOutIfOverlapping();
+                PushPlayerOutUsingClosedPose();
             if (session != null)
                 session.LastMessage = isOpen ? $"{doorLabel} 열림" : $"{doorLabel} 닫힘";
             return true;
+        }
+
+        // Evaluate overlap against the FINAL closed pose (not the open/mid-swing pose),
+        // then restore the visual rotation so the door still animates shut smoothly.
+        private void PushPlayerOutUsingClosedPose()
+        {
+            if (pivot == null)
+                return;
+
+            Quaternion prevRot = pivot.localRotation;
+            pivot.localRotation = _closedRot;
+            Physics.SyncTransforms();
+            try
+            {
+                PushPlayerOutIfOverlapping();
+            }
+            finally
+            {
+                pivot.localRotation = prevRot;
+                Physics.SyncTransforms();
+            }
         }
 
         // Prevents trapping the player inside the door panel when closing while standing on the threshold.
@@ -55,7 +76,7 @@ namespace LeftBehind.Runtime
                 return;
 
             Vector3 playerPos = new Vector3(session.Player.Position.x, session.Player.Position.y, session.Player.Position.z);
-            const float clearance = 0.55f;
+            float clearance = Mathf.Max(0.45f, player.collisionRadius + 0.15f);
 
             for (int i = 0; i < _colliders.Length; ++i)
             {
@@ -63,12 +84,16 @@ namespace LeftBehind.Runtime
                 if (col == null || !col.enabled)
                     continue;
 
+                // Ignore players on a different floor.
+                if (Mathf.Abs(playerPos.y - col.bounds.center.y) > 2.2f)
+                    continue;
+
                 Bounds expanded = col.bounds;
-                expanded.Expand(new Vector3(clearance, 0.2f, clearance));
+                expanded.Expand(new Vector3(clearance * 2f, 0.4f, clearance * 2f));
                 if (!expanded.Contains(new Vector3(playerPos.x, col.bounds.center.y, playerPos.z)))
                     continue;
 
-                // Push perpendicular to the thin face of the door panel onto whichever side the player is closer to.
+                // Push perpendicular to the thin face of the closed door panel onto whichever side the player is closer to.
                 Transform pt = col.transform;
                 Vector3 localScale = pt.lossyScale;
                 Vector3 pushNormal = (localScale.x <= localScale.z) ? pt.right : pt.forward;
@@ -81,7 +106,7 @@ namespace LeftBehind.Runtime
                 delta.y = 0f;
                 float side = Vector3.Dot(delta, pushNormal) >= 0f ? 1f : -1f;
                 float halfThin = Mathf.Min(localScale.x, localScale.z) * 0.5f;
-                float pushDist = halfThin + clearance + 0.05f;
+                float pushDist = halfThin + clearance + 0.08f;
                 Vector3 tangent = Vector3.Cross(Vector3.up, pushNormal);
                 float along = Vector3.Dot(delta, tangent);
                 Vector3 resolved = new Vector3(col.bounds.center.x, playerPos.y, col.bounds.center.z)
@@ -89,15 +114,17 @@ namespace LeftBehind.Runtime
 
                 session.Player.SetHorizontalImmediate(resolved.x, resolved.z);
                 player.transform.position = new Vector3(resolved.x, playerPos.y, resolved.z);
+                Physics.SyncTransforms();
                 break;
             }
         }
 
-        private void ApplyImmediate()
+        public void ApplyImmediate()
         {
             if (pivot != null)
                 pivot.localRotation = isOpen ? _openRot : _closedRot;
             SetCollidersEnabled(!isOpen);
+            Physics.SyncTransforms();
         }
 
         private void SetCollidersEnabled(bool enabled)
