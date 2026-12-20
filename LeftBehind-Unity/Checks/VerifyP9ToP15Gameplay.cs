@@ -75,17 +75,19 @@ public static class VerifyP9ToP15Gameplay
             Check(s.Crises.ActiveCount >= 2 && !s.Regions.HasPower("lobby"), "P14 scheduled crises triggered");
             Debug.Log("PASS P14 GAMEPLAY");
 
-            // P15: 3 real starter quests advance & complete from real world state
-            Check(s.Quests.CaptureQuests().Length == 3, "P15 3 starter quests present");
+            // P15: 4 real starter quests (incl. q_moms_diary) advance & complete from real world state
+            var starterQuests = s.Quests.CaptureQuests();
+            Check(starterQuests.Length == 4, "P15 4 starter quests present");
             s.Building.TryPlace(new PlacedBuildEntry("wall_q", "home202", BuildKind.Wall, "WoodPlank", 0, 0, 0, 0), s.Inventory);
             s.EvaluateQuestProgress();
-            bool wallDone = false, stationDone = false;
+            bool hasDiary = false, wallDone = false, stationDone = false;
             foreach (var q in s.Quests.CaptureQuests())
             {
+                if (q.questId == "q_moms_diary") hasDiary = true;
                 if (q.questId == "q_build_wall" && q.status == QuestStatus.Completed) wallDone = true;
                 if (q.questId == "q_discover_station" && q.status == QuestStatus.Completed) stationDone = true;
             }
-            Check(wallDone && stationDone, "P15 quests auto-complete from real state");
+            Check(hasDiary && wallDone && stationDone, "P15 quests include diary & auto-complete from real state");
             Debug.Log("PASS P15 GAMEPLAY");
 
             Debug.Log("P9-P15 GAMEPLAY ALL PASS " + Application.unityVersion);

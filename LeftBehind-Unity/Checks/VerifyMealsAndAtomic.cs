@@ -27,9 +27,9 @@ public static class VerifyMealsAndAtomic
             s.overrideSaveDirectory = saveDir;
             s.EnsureInitialized();
 
-            // 1. Seed known state
+            // 1. Seed known state (use canonical starter NPC id npc_minji so migration doesn't duplicate)
             s.Inventory.Add(Container.Locker, "CookedRice", 10);
-            s.Npcs.Register(new NpcState("npc_1", "민지", NpcRole.Farmer, hunger: 70f));
+            s.Npcs.Register(new NpcState("npc_minji", "민지", NpcRole.Farmer, hunger: 70f));
             s.Inventory.Add(Container.Bag, "WoodPlank", 10);
             Check(s.Building.TryPlace(new PlacedBuildEntry("w1", "home202", BuildKind.Wall, "WoodPlank", 0, 0, 0, 0), s.Inventory), "place wall");
             s.Chronicle.RecordMilestone(1, "Start", "Init", 15);
@@ -48,7 +48,7 @@ public static class VerifyMealsAndAtomic
             //    must NOT mutate Building, Npcs, Inventory, or Chronicle.
             var badRel = s.CaptureState();
             badRel.legacyPoints = 999;
-            badRel.relationships = new[] { new RelationshipEntry("p", "npc_1", 150, RelationTier.Friend) };
+            badRel.relationships = new[] { new RelationshipEntry("p", "npc_minji", 150, RelationTier.Friend) };
             Check(!s.ApplyValidatedState(badRel) && s.Chronicle.LegacyPoints == 15 && s.Building.CountByKind(BuildKind.Wall) == 1,
                 "invalid relationship leaves all services intact");
 

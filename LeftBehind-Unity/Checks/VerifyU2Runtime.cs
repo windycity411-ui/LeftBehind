@@ -49,8 +49,7 @@ public static class VerifyU2Runtime
             session.RegisterPlot(vegPlot);
             session.Inventory.Add(Container.Bag, "VegetableSeeds", 2);
             Check(vegPlot.Plant(session.Inventory, session.Skills, false), "plant veg");
-            Check(CropPlotService.RefillFarmWater(session.Inventory) == 3, "refill farm water");
-            Check(vegPlot.Water(session.Inventory), "water veg");
+            Check(!vegPlot.Water(session.Inventory), "water veg disabled (natural growth)");
             vegPlot.Tick(6f, false, true); // 6h cold on 24h crop => 6 * 0.75 / 24 = 0.1875
             Check(Mathf.Abs(vegPlot.State.growth - (6f * 0.75f / 24f)) < 0.0001f, "runtime cold growth 0.75x");
 

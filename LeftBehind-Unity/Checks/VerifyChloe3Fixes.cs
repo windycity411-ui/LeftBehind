@@ -57,7 +57,11 @@ public static class VerifyChloe3Fixes
             var oldData = JsonUtility.FromJson<SaveGameV2>(oldJson);
             Check(sFresh.ApplyValidatedState(oldData), "old save applied");
             Check(sFresh.Npcs.TryGet("npc_minji", out _), "old save got npc_minji");
-            Check(sFresh.Quests.CaptureQuests().Length == 3, "old save got 3 quests");
+            var migratedQuests = sFresh.Quests.CaptureQuests();
+            Check(migratedQuests.Length == 4, "old save got 4 quests (incl. q_moms_diary)");
+            bool hasDiary = false;
+            foreach (var mq in migratedQuests) if (mq.questId == "q_moms_diary") hasDiary = true;
+            Check(hasDiary, "old save migrated q_moms_diary");
             Check(sFresh.Economy.Capture().Length == 2, "old save got 2 barter offers");
             Check(sFresh.Exploration.Capture().Length == 2, "old save got 2 explorable regions");
             Debug.Log("PASS CHLOE3 #2 OLD SAVE MIGRATION");

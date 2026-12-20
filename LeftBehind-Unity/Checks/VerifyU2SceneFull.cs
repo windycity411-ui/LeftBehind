@@ -86,13 +86,12 @@ public static class VerifyU2SceneFull
             woodIdx = Array.FindIndex(snap.bag, s => s.itemId == "ScrapWood");
             Check(session.Inventory.TryTransfer(Container.Bag, woodIdx, snap.bag[woodIdx], TransferMode.Single), "move 2nd wood to locker");
 
-            // Crop plot: plant -> water -> cold grow -> full grow -> harvest.
+            // Crop plot: plant -> natural growth (water disabled) -> cold grow -> full grow -> harvest.
             Check(plot.Plant(session.Inventory, session.Skills, false), "plant veg");
-            Check(CropPlotService.RefillFarmWater(session.Inventory) == 3, "refill farm water");
-            Check(plot.Water(session.Inventory), "water veg");
+            Check(!plot.Water(session.Inventory), "water veg disabled (natural growth)");
             plot.Tick(6f, false, true);
             Check(Mathf.Abs(plot.State.growth - (6f * 0.75f / 24f)) < 0.0001f, "cold 0.75x check");
-            plot.Tick(30f, true, false);
+            plot.Tick(30f, false, false);
             Check(plot.Harvest(session.Inventory, session.Skills, out string prod, out int qty, out _), "harvest veg");
             Check(prod == "Vegetables" && (qty == 9 || qty == 6), "veg harvest yield 9 or 6");
 
@@ -106,7 +105,7 @@ public static class VerifyU2SceneFull
 
             // Re-plant a crop so we also verify planted state persists across reload.
             Check(plot.Plant(session.Inventory, session.Skills, false), "replant veg");
-            Check(plot.Water(session.Inventory), "rewater veg");
+            Check(!plot.Water(session.Inventory), "rewater veg disabled (natural growth)");
             plot.Tick(4f, false, false);
             float savedGrowth = plot.State.growth;
 

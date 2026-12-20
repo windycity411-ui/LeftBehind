@@ -57,14 +57,13 @@ internal static class AllModulesTests
         CheckColdGrowthRatio(false, CropPlotService.VegetableGrowthHours, "veg cold 0.75x");
         CheckColdGrowthRatio(true, CropPlotService.RiceGrowthHours, "rice cold 0.75x");
 
-        // Farming: Plant -> Water -> Tick -> Harvest (veg 9 + seed returned).
+        // Farming: Plant -> natural growth (water/moisture removed) -> Tick -> Harvest (veg 9 + seed returned).
         var plot = new CropPlotService("plot-1", () => 0.1f);
         inv.Add(Container.Bag, "VegetableSeeds", 1);
         Check(plot.Plant(inv, skills, false), "plant veg");
-        Check(CropPlotService.RefillFarmWater(inv) == 3, "refill farm water to 3");
-        Check(plot.Water(inv), "water plot");
-        plot.Tick(24f, true, false);
-        Check(plot.State.growth == 1f, "veg fully grown in 24h");
+        Check(!plot.Water(inv), "water plot disabled (natural growth)");
+        plot.Tick(24f, false, false);
+        Check(plot.State.growth == 1f, "veg fully grown in 24h without water");
         Check(plot.Harvest(inv, skills, out string prod, out int qty, out bool seedBack), "harvest veg");
         Check(prod == "Vegetables" && qty == 9 && seedBack, "veg yield 9 + seed returned");
 
