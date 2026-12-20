@@ -41,7 +41,7 @@ namespace LeftBehind.Core
         {
             switch (regionId)
             {
-                case "outdoor": return "봉담 야외";
+                case "outdoor": return "마을 야외";
                 case "lobby": return "거점 로비";
                 case "home202": return "202동 202호";
                 default: return regionId ?? string.Empty;

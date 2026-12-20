@@ -72,7 +72,7 @@ namespace LeftBehind.Runtime
 
             // U4: Live north-up minimap in top-right corner with OSM roads & buildings.
             Rect miniRect = new Rect(Screen.width - 212, 12, 200, 200);
-            DrawMinimap(miniRect, $"봉담 미니맵 (N↑) {Mathf.RoundToInt(session.MapModel.ZoomMeters)}m", isFullMap: false);
+            DrawMinimap(miniRect, $"마을 미니맵 (N↑) {Mathf.RoundToInt(session.MapModel.ZoomMeters)}m", isFullMap: false);
             if (GUI.Button(new Rect(miniRect.xMax - 54, miniRect.yMax - 24, 22, 18), "+"))
                 session.MapModel.SetZoom(session.MapModel.ZoomMeters * 0.75f);
             if (GUI.Button(new Rect(miniRect.xMax - 28, miniRect.yMax - 24, 22, 18), "-"))
@@ -104,7 +104,7 @@ namespace LeftBehind.Runtime
             if (isFullOpen)
             {
                 Rect mapRect = new Rect(Screen.width * 0.15f, Screen.height * 0.1f, Screen.width * 0.7f, Screen.height * 0.8f);
-                DrawMinimap(mapRect, $"봉담 전체 지도 ({Mathf.RoundToInt(_fullMapZoomMeters)}m · 휠 확대/축소 · 드래그 이동) · {MapViewModel.Attribution}", isFullMap: true);
+                DrawMinimap(mapRect, $"마을 전체 지도 ({Mathf.RoundToInt(_fullMapZoomMeters)}m · 휠 확대/축소 · 드래그 이동) · {MapViewModel.Attribution}", isFullMap: true);
                 if (GUI.Button(new Rect(mapRect.xMax - 90, mapRect.y + 4, 82, 20), "닫기 (ESC)"))
                     session.MapModel.IsFullMapOpen = false;
                 if (GUI.Button(new Rect(mapRect.x + 8, mapRect.y + 4, 28, 20), "+"))

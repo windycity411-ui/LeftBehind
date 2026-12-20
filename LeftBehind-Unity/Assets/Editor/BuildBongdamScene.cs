@@ -153,7 +153,7 @@ public static class BuildBongdamScene
         session.EnsureInitialized();
         session.WorldMap.Landmarks.Add(new MapLandmark("home202", "202동 (거점)", new Vec3(home202Center.x, 0f, home202Center.z)));
         if (landmarkPos != Vector3.zero)
-            session.WorldMap.Landmarks.Add(new MapLandmark("plaza", "어반센터프라자", new Vec3(landmarkPos.x, 0f, landmarkPos.z)));
+            session.WorldMap.Landmarks.Add(new MapLandmark("plaza", "중앙상가", new Vec3(landmarkPos.x, 0f, landmarkPos.z)));
 
         BuildApartment202Prototype(bldgsRoot.transform, home202Center, session);
 

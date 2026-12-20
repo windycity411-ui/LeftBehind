@@ -35,7 +35,7 @@ namespace LeftBehind.UI
             return new HudSnapshot
             {
                 TimeText = $"{day}일차 {hh:00}:{mm:00}" + (night ? " (밤)" : " (낮)"),
-                ZoneText = zone != null ? zone.DisplayName : "봉담 야외",
+                ZoneText = zone != null ? zone.DisplayName : "마을 야외",
                 WeatherText = weatherText,
                 InteractionPrompt = interactionPrompt ?? string.Empty,
                 Hunger = survival != null ? (int)Math.Round(survival.Hunger) : 0,
