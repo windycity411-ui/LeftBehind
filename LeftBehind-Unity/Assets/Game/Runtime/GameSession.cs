@@ -754,6 +754,8 @@ namespace LeftBehind.Runtime
             // 불러오기 시 클로즈업 상태는 저장하지 않으므로 항상 3인칭 상태로 시작한다.
             if (InspectView.Instance != null)
                 InspectView.Instance.ForceReset();
+            if (NarrationBar.Instance != null)
+                NarrationBar.Instance.ForceClear();
 
             var playerAdapter = FindFirstObjectByType<PlayerAdapter>();
             if (playerAdapter != null)

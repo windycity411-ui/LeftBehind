@@ -226,6 +226,20 @@ namespace LeftBehind.Runtime
                     if (lx >= -10f && lx <= view.width + 10f && ly >= -10f && ly <= view.height + 10f)
                         GUI.Label(new Rect(lx - 12f, ly - 10f, 120f, 18f), $"• {lm.Name}");
                 }
+
+                // 현재 퀘스트 목표 마커 (ObjectiveHud). 미니맵·전체 지도 공용. 다른 층이면 "★ ↑3층" 표시.
+                if (ObjectiveHud.Instance != null && ObjectiveHud.Instance.HasMarker)
+                {
+                    Vector3 mPos = ObjectiveHud.Instance.MarkerWorldPosition;
+                    Vector2 mUv = _minimap.WorldToUV(mPos.x, mPos.z);
+                    float mx = ((mUv.x - ux) / uvSpan) * view.width;
+                    float my = (1f - ((mUv.y - uy) / uvSpan)) * view.height;
+                    if (mx >= -16f && mx <= view.width + 16f && my >= -16f && my <= view.height + 16f)
+                    {
+                        string label = ObjectiveHud.Instance.GetMinimapMarkerLabel(session.Player.Position.y);
+                        GUI.Label(new Rect(mx - 10f, my - 10f, 80f, 20f), label);
+                    }
+                }
                 GUI.EndClip();
             }
             else

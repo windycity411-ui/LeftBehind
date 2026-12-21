@@ -334,6 +334,15 @@ namespace LeftBehind.Runtime
 
         private void UpdateHotspotHoverAndClick()
         {
+            // 텍스트 바가 표시 중이거나, 이번 프레임 클릭을 텍스트 바가 사용했으면(마지막 줄 닫기 포함)
+            // 뒤쪽 핫스팟이 같이 클릭되지 않도록 건너뛴다.
+            if (NarrationBar.Instance != null &&
+                (NarrationBar.Instance.IsShowing || NarrationBar.Instance.ConsumedInputThisFrame))
+            {
+                ClearHover();
+                return;
+            }
+
             Ray ray = targetCamera.ScreenPointToRay(Input.mousePosition);
             InspectHotspot hitHotspot = null;
 

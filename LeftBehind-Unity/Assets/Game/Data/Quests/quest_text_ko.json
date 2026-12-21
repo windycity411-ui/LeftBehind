@@ -1,0 +1,42 @@
+{
+  "entries": [
+    { "id": "o_step1", "speaker": "", "text": "엄마 방에 가보자" },
+    { "id": "o_step2", "speaker": "", "text": "현관 옆 두꺼비집을 올리자" },
+    { "id": "o_step3", "speaker": "", "text": "위층에 가보자" },
+    { "id": "o_step4", "speaker": "", "text": "중앙상가에서 쌀을 찾자" },
+    { "id": "o_step5", "speaker": "", "text": "민지네 조리대에서 밥을 짓자" },
+    { "id": "o_rooftop", "speaker": "", "text": "옥상에 가보자 (선택)" },
+
+    { "id": "t_intro_01", "speaker": "", "text": "…조용하다. 휴대폰은 꺼져 있다." },
+    { "id": "t_intro_02", "speaker": "", "text": "엄마 방에 가보자." },
+    { "id": "t_hint_controls", "speaker": "", "text": "WASD 이동 · E 조사" },
+
+    { "id": "t_desk_01", "speaker": "", "text": "엄마 책상이다." },
+    { "id": "t_photo_01", "speaker": "", "text": "바다에서 찍은 사진. 엄마가 웃고 있다." },
+    { "id": "t_diary_p1", "speaker": "", "text": "요즘 정전이 잦다. 두꺼비집은 현관 옆 벽에 있어.\n내려가 있으면 올리기만 하면 돼. 무서운 거 아니야." },
+    { "id": "t_desk_02", "speaker": "", "text": "일기장을 챙겼다." },
+
+    { "id": "t_breaker_01", "speaker": "", "text": "두꺼비집이다." },
+    { "id": "t_breaker_02", "speaker": "", "text": "딸깍. 불이 들어왔다." },
+    { "id": "t_noise_01", "speaker": "", "text": "…위층에서 소리가 났다." },
+
+    { "id": "t_minji_01", "speaker": "민지", "text": "…너 202동 2층 살던 애 맞지? 불 켜진 거 보고 놀랐어." },
+    { "id": "t_minji_02", "speaker": "민지", "text": "나 이틀째 아무것도 못 먹었어." },
+    { "id": "t_minji_03", "speaker": "민지", "text": "중앙상가에 쌀은 있을 거야. 근데 밥을 어떻게 하는지 몰라." },
+    { "id": "t_player_01", "speaker": "나", "text": "우리 엄마 일기장에 적혀 있을지도 몰라. 내가 가져올게." },
+    { "id": "t_diary_p2", "speaker": "", "text": "쌀은 씻어서, 물은 손등까지. 불은 처음엔 세게, 끓으면 약하게." },
+    { "id": "t_diary_new_page", "speaker": "", "text": "일기장에 새 페이지가 생겼다." },
+
+    { "id": "t_box_01", "speaker": "", "text": "상자다." },
+    { "id": "t_box_02", "speaker": "", "text": "쌀이다. 이거면 밥을 할 수 있어." },
+
+    { "id": "t_cook_01", "speaker": "", "text": "일기장에 적힌 대로 해보자." },
+    { "id": "t_cook_02", "speaker": "", "text": "물은 손등까지." },
+    { "id": "t_cook_03", "speaker": "", "text": "밥 냄새… 얼마 만이지." },
+
+    { "id": "t_minji_04", "speaker": "민지", "text": "…진짜 밥이다." },
+    { "id": "t_minji_05", "speaker": "민지", "text": "나 혼자 있기 싫어. 같이 지내도 돼?" },
+    { "id": "t_player_02", "speaker": "나", "text": "응. 같이 있자." },
+    { "id": "t_diary_p3", "speaker": "", "text": "옥상에 화분을 몇 개 올려뒀어. 상추는 금방 자라." }
+  ]
+}
