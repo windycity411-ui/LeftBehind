@@ -352,6 +352,11 @@ namespace LeftBehind.Runtime
         {
             StepSimulation(Time.deltaTime);
 
+            // 클로즈업 조사·대화 중에는 단축키(ESC/L/F/Tab/M/F5/F9)를 처리하지 않는다.
+            // 시뮬레이션 진행은 위에서 유지하고, ESC 복귀는 InspectView.LateUpdate에서 처리한다.
+            if (InspectView.Instance != null && InspectView.Instance.IsInspecting)
+                return;
+
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (ShowCraftPanel) ShowCraftPanel = false;
@@ -737,6 +742,10 @@ namespace LeftBehind.Runtime
 
             // Chloe #2: Ensure default NPC/offers/regions/quests exist on older saves without overwriting.
             EnsureDefaultContent();
+
+            // 불러오기 시 클로즈업 상태는 저장하지 않으므로 항상 3인칭 상태로 시작한다.
+            if (InspectView.Instance != null)
+                InspectView.Instance.ForceReset();
 
             var playerAdapter = FindFirstObjectByType<PlayerAdapter>();
             if (playerAdapter != null)

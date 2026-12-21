@@ -126,7 +126,9 @@ namespace LeftBehind.Runtime
 
             session.EnsureInitialized();
 
-            bool uiOpen = session.ShowInventoryPanel || session.ShowCraftPanel || session.ShowCookPanel || session.ShowFeaturePanel || session.MapModel.IsFullMapOpen;
+            // 클로즈업 조사·대화 중에는 이동·점프·드래그·E 입력을 잠근다 (InspectView).
+            bool isInspecting = InspectView.Instance != null && InspectView.Instance.IsInspecting;
+            bool uiOpen = isInspecting || session.ShowInventoryPanel || session.ShowCraftPanel || session.ShowCookPanel || session.ShowFeaturePanel || session.MapModel.IsFullMapOpen;
             bool run = true;
             if (!uiOpen)
             {
