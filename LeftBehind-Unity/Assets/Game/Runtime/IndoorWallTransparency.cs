@@ -100,6 +100,24 @@ namespace LeftBehind.Runtime
             }
         }
 
+        // 컴포넌트가 꺼질 때(예: InspectView 클로즈업 진입) 투명 처리된 벽·지붕을 즉시 원래 재질로 되돌린다.
+        // 다시 켜지면 다음 LateUpdate에서 시야를 가리는 벽만 새로 투명 처리된다.
+        private void OnDisable()
+        {
+            RestoreAllFaded();
+        }
+
+        public void RestoreAllFaded()
+        {
+            foreach (var r in _currentlyFaded)
+            {
+                if (r != null && _originalMaterials.TryGetValue(r, out var orig))
+                    r.sharedMaterial = orig;
+            }
+            _currentlyFaded.Clear();
+            _frameHits.Clear();
+        }
+
         private static bool IsCutawayTarget(string objName)
         {
             return objName.StartsWith("Wall_")

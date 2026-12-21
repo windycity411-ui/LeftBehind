@@ -352,10 +352,18 @@ namespace LeftBehind.Runtime
         {
             StepSimulation(Time.deltaTime);
 
-            // 클로즈업 조사·대화 중에는 단축키(ESC/L/F/Tab/M/F5/F9)를 처리하지 않는다.
+            // 클로즈업 조사·대화 중에는 ESC/L/F/Tab/M 단축키를 처리하지 않는다.
+            // F5 저장·F9 불러오기는 허용한다: 클로즈업 상태는 저장하지 않고, 불러오기는 ApplyValidatedState에서
+            // InspectView.ForceReset()으로 3인칭 상태로 되돌린다 (지시서 2-4).
             // 시뮬레이션 진행은 위에서 유지하고, ESC 복귀는 InspectView.LateUpdate에서 처리한다.
             if (InspectView.Instance != null && InspectView.Instance.IsInspecting)
+            {
+                if (Input.GetKeyDown(KeyCode.F5))
+                    LastMessage = SaveGame() ? "저장 완료" : "저장 실패";
+                if (Input.GetKeyDown(KeyCode.F9))
+                    LastMessage = LoadGame(out bool bakInspect) ? (bakInspect ? "백업에서 복원" : "불러오기 완료") : "저장 데이터 없음";
                 return;
+            }
 
             if (Input.GetKeyDown(KeyCode.Escape))
             {

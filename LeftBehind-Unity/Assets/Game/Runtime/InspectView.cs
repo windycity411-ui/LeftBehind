@@ -47,6 +47,8 @@ namespace LeftBehind.Runtime
         public event Action<InspectableAdapter> OnInspectExited;
         public event Action<InspectHotspot> OnHotspotClicked;
         public event Action<InspectHotspot> OnHotspotHoverChanged;
+        /// <summary>불러오기 등으로 ForceReset()이 클로즈업을 강제 해제했을 때 발생 (OnInspectExited 대신).</summary>
+        public event Action OnInspectForceReset;
 
         private enum ViewState
         {
@@ -73,7 +75,7 @@ namespace LeftBehind.Runtime
 
         private InspectHotspot _hoveredHotspot;
         private readonly List<InspectHotspot> _registeredHotspots = new List<InspectHotspot>();
-        private readonly RaycastHit[] _rayHits = new RaycastHit[16];
+        private readonly RaycastHit[] _rayHits = new RaycastHit[32];
 
         private void Awake()
         {
@@ -200,7 +202,9 @@ namespace LeftBehind.Runtime
                 targetCamera.transform.rotation = _originRot;
             }
 
-            FinishExit();
+            // 불러오기 등 강제 해제는 일반 종료(ESC/퀘스트 종료)와 구분해 OnInspectExited를 발생시키지 않는다.
+            FinishExit(notify: false);
+            OnInspectForceReset?.Invoke();
         }
 
         private void BeginEnterTransition(Transform cameraPoint, InspectHotspot[] hotspots)
@@ -302,7 +306,7 @@ namespace LeftBehind.Runtime
             }
         }
 
-        private void FinishExit()
+        private void FinishExit(bool notify = true)
         {
             InspectableAdapter exitedTarget = _currentTarget;
 
@@ -322,7 +326,10 @@ namespace LeftBehind.Runtime
             Cursor.visible = _savedCursorVisible;
             Cursor.lockState = _savedCursorLockMode;
 
-            OnInspectExited?.Invoke(exitedTarget);
+            if (notify)
+            {
+                OnInspectExited?.Invoke(exitedTarget);
+            }
         }
 
         private void UpdateHotspotHoverAndClick()
