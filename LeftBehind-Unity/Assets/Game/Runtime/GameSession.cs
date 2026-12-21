@@ -104,7 +104,8 @@ namespace LeftBehind.Runtime
             if (!hasStation) Exploration.RegisterRegion("station", 4.5f, discovered: false);
             if (!hasMarket) Exploration.RegisterRegion("market", 6.0f, discovered: false);
 
-            Quests.RegisterQuest("q_moms_diary", "엄마의 일기장 찾기", QuestStatus.Active);
+            if (GetComponent<FirstDayQuest>() == null)
+                Quests.RegisterQuest("q_moms_diary", "엄마의 일기장 찾기", QuestStatus.Active);
             Quests.RegisterQuest("q_restore_power", "거점 전력 복구", QuestStatus.Active);
             Quests.RegisterQuest("q_build_wall", "거점 방어벽 건설", QuestStatus.Active);
             Quests.RegisterQuest("q_discover_station", "인근 역 탐사", QuestStatus.Active);
@@ -356,7 +357,7 @@ namespace LeftBehind.Runtime
             // F5 저장·F9 불러오기는 허용한다: 클로즈업 상태는 저장하지 않고, 불러오기는 ApplyValidatedState에서
             // InspectView.ForceReset()으로 3인칭 상태로 되돌린다 (지시서 2-4).
             // 시뮬레이션 진행은 위에서 유지하고, ESC 복귀는 InspectView.LateUpdate에서 처리한다.
-            if (InspectView.Instance != null && InspectView.Instance.IsInspecting)
+            if ((InspectView.Instance != null && InspectView.Instance.IsInspecting) || FirstDayQuest.InputLocked)
             {
                 if (Input.GetKeyDown(KeyCode.F5))
                     LastMessage = SaveGame() ? "저장 완료" : "저장 실패";
@@ -407,6 +408,8 @@ namespace LeftBehind.Runtime
             return new SaveGameV2
             {
                 version = 2,
+                firstDayStep = GetComponent<FirstDayQuest>()?.Step ?? 0,
+                firstDayFlags = GetComponent<FirstDayQuest>()?.Flags ?? 0,
                 mapName = mapName,
                 homeWay = (int)WorldMap.CurrentHomeWay,
                 player = Player.Capture(),
@@ -466,9 +469,20 @@ namespace LeftBehind.Runtime
         public bool ValidateRestoreData(SaveGameV2 data, out string error)
         {
             error = null;
-            if (!SaveStorageService.Validate(data))
+            if (!SaveStorageService.Validate(data) || !FirstDayQuest.Valid(data.firstDayStep, data.firstDayFlags))
             {
                 error = "Invalid save schema or inventory rows.";
+                return false;
+            }
+            if (data.firstDayStep >= 2 && !Array.Exists(data.inventory.bag, x => x.itemId == "MomsDiary" && x.count == 1))
+            {
+                error = "Missing quest diary.";
+                return false;
+            }
+            if (data.firstDayStep == 5 && data.firstDayFlags == 15 &&
+                !Array.Exists(data.inventory.bag, x => x.itemId == "Rice" && x.count > 0))
+            {
+                error = "Missing reserved rice.";
                 return false;
             }
             if (!SkillService.IsValidSnapshot(data.skills))
@@ -663,7 +677,11 @@ namespace LeftBehind.Runtime
                 LastLoadError = "Crisis restore rejected.";
                 return false;
             }
-            if (!Quests.TryRestore(data.quests ?? Array.Empty<QuestStateEntry>(), data.unlockedLore ?? Array.Empty<string>()))
+            var savedQuests = data.quests ?? Array.Empty<QuestStateEntry>();
+            // The durable step/flags are authoritative. Drop the old standalone diary and rebuild this entry.
+            if (GetComponent<FirstDayQuest>() != null)
+                savedQuests = Array.FindAll(savedQuests, q => q.questId != "q_moms_diary" && q.questId != "q_first_day");
+            if (!Quests.TryRestore(savedQuests, data.unlockedLore ?? Array.Empty<string>()))
             {
                 LastLoadError = "Quest restore rejected.";
                 return false;
@@ -764,6 +782,7 @@ namespace LeftBehind.Runtime
                 playerAdapter.EnsureSafePositionAfterLoad();
             }
 
+            GetComponent<FirstDayQuest>()?.Restore(data.firstDayStep, data.firstDayFlags);
             LastLoadError = string.Empty;
             return true;
         }

@@ -1,0 +1,205 @@
+{
+  "questId": "q_first_day",
+  "title": "엄마가 남긴 것",
+  "pages": [
+    "t_diary_p1",
+    "t_diary_p2",
+    "t_diary_p3"
+  ],
+  "steps": [
+    {
+      "step": 0,
+      "objectiveText": "",
+      "markerTarget": "",
+      "floor": 0,
+      "flag": "",
+      "lines": [
+        "t_intro_01",
+        "t_intro_02"
+      ]
+    },
+    {
+      "step": 1,
+      "objectiveText": "o_step1",
+      "markerTarget": "insp_mom_desk",
+      "floor": 2,
+      "flag": "diary_taken",
+      "lines": []
+    },
+    {
+      "step": 2,
+      "objectiveText": "o_step2",
+      "markerTarget": "insp_breaker",
+      "floor": 2,
+      "flag": "breaker_on",
+      "lines": [
+        "t_noise_01"
+      ]
+    },
+    {
+      "step": 3,
+      "objectiveText": "o_step3",
+      "markerTarget": "door_3f_minji",
+      "floor": 3,
+      "flag": "met_minji",
+      "lines": [
+        "t_minji_01",
+        "t_minji_02",
+        "t_minji_03",
+        "t_player_01"
+      ]
+    },
+    {
+      "step": 4,
+      "objectiveText": "o_step4",
+      "markerTarget": "door_market_front",
+      "floor": 1,
+      "flag": "rice_taken",
+      "lines": []
+    },
+    {
+      "step": 5,
+      "objectiveText": "o_step5",
+      "markerTarget": "insp_cooktop",
+      "floor": 3,
+      "flag": "first_meal",
+      "lines": [
+        "t_minji_04",
+        "t_minji_05",
+        "t_player_02"
+      ]
+    },
+    {
+      "step": 6,
+      "objectiveText": "o_rooftop",
+      "markerTarget": "",
+      "floor": 0,
+      "flag": "",
+      "lines": []
+    }
+  ],
+  "inspections": [
+    {
+      "step": 2,
+      "inspectId": "insp_breaker",
+      "label": "두꺼비집",
+      "enterTextId": "t_breaker_01",
+      "camera": [
+        -1.35,
+        0,
+        0
+      ],
+      "hotspots": [
+        {
+          "id": "hs_breaker_cover",
+          "actionType": "playAnim",
+          "target": "CoverOpen",
+          "textId": "",
+          "enables": [
+            "hs_breaker_main"
+          ],
+          "enabledAtStart": true
+        },
+        {
+          "id": "hs_breaker_main",
+          "actionType": "setFlag",
+          "target": "SwitchUp",
+          "textId": "t_breaker_02",
+          "enables": [],
+          "enabledAtStart": false
+        }
+      ]
+    },
+    {
+      "step": 1,
+      "inspectId": "insp_mom_desk",
+      "label": "엄마 책상",
+      "enterTextId": "t_desk_01",
+      "camera": [
+        0,
+        1,
+        -1
+      ],
+      "hotspots": [
+        {
+          "id": "hs_diary",
+          "actionType": "takeItem",
+          "target": "MomsDiary",
+          "textId": "t_desk_02",
+          "enables": [],
+          "enabledAtStart": true
+        },
+        {
+          "id": "hs_photo",
+          "actionType": "playAnim",
+          "target": "Photo",
+          "textId": "t_photo_01",
+          "enables": [],
+          "enabledAtStart": true
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "inspectId": "insp_rice_box",
+      "label": "보급상자",
+      "enterTextId": "t_box_01",
+      "camera": [
+        0,
+        1.45,
+        -0.45
+      ],
+      "hotspots": [
+        {
+          "id": "hs_box_lid",
+          "actionType": "playAnim",
+          "target": "LidOpen",
+          "textId": "",
+          "enables": [
+            "hs_rice"
+          ],
+          "enabledAtStart": true
+        },
+        {
+          "id": "hs_rice",
+          "actionType": "takeItem",
+          "target": "Rice",
+          "textId": "t_box_02",
+          "enables": [],
+          "enabledAtStart": false
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "inspectId": "insp_cooktop",
+      "label": "조리대",
+      "enterTextId": "t_cook_01",
+      "camera": [
+        0,
+        1,
+        -1.2
+      ],
+      "hotspots": [
+        {
+          "id": "hs_pot",
+          "actionType": "consumeItem",
+          "target": "Rice",
+          "textId": "t_cook_02",
+          "enables": [
+            "hs_burner_knob"
+          ],
+          "enabledAtStart": true
+        },
+        {
+          "id": "hs_burner_knob",
+          "actionType": "startDialogue",
+          "target": "Steam",
+          "textId": "t_cook_03",
+          "enables": [],
+          "enabledAtStart": false
+        }
+      ]
+    }
+  ]
+}

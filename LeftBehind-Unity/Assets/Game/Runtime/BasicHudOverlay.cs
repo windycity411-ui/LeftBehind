@@ -45,6 +45,7 @@ namespace LeftBehind.Runtime
             if (session == null)
                 return;
 
+            if (FirstDayQuest.InputLocked || (InspectView.Instance != null && InspectView.Instance.IsInspecting)) return;
             session.EnsureInitialized();
             DrawWorldLabels();
             DrawOverheadFeedback();
@@ -327,6 +328,12 @@ namespace LeftBehind.Runtime
             for (int i = 0; i < state.bag.Length; ++i)
             {
                 ItemStack row = state.bag[i];
+                if (row.itemId == "MomsDiary" && session.TryGetComponent<FirstDayQuest>(out var firstDay))
+                {
+                    if (GUI.Button(new Rect(22, y, 130, 20), "엄마의 일기장")) firstDay.ReadAgain();
+                    y += 22;
+                    continue;
+                }
                 GUI.Label(new Rect(22, y, 130, 20), $"{ItemDisplayNames.Get(row.itemId)} x{row.count}");
                 if (GUI.Button(new Rect(154, y, 42, 20), "1→"))
                     session.Inventory.TryTransfer(Container.Bag, i, row, TransferMode.Single);

@@ -85,8 +85,12 @@ namespace LeftBehind.Inventory
             return added;
         }
 
+        public bool ReserveRice { get; set; }
+
         public bool TryRemove(Container source, string itemId, int quantity)
         {
+            if (ReserveRice && source == Container.Bag && itemId == "Rice" && Count(source, itemId) <= quantity)
+                return false;
             if (quantity <= 0 || ItemRules.MaxStack(itemId) <= 0 || Count(source, itemId) < quantity)
                 return false;
 
@@ -129,6 +133,10 @@ namespace LeftBehind.Inventory
             {
                 return false;
             }
+
+            if (ReserveRice && source == Container.Bag && actual.itemId == "Rice" &&
+                Count(source, actual.itemId) <= (mode == TransferMode.Single ? 1 : actual.count))
+                return false;
 
             Container dest = source == Container.Bag ? Container.Locker : Container.Bag;
             var (toList, toCapacity) = GetContainer(dest);

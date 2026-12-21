@@ -207,8 +207,15 @@ namespace LeftBehind.Runtime
             OnInspectForceReset?.Invoke();
         }
 
+        private Renderer[] hiddenPlayer = Array.Empty<Renderer>();
+
         private void BeginEnterTransition(Transform cameraPoint, InspectHotspot[] hotspots)
         {
+            if (playerAdapter != null)
+            {
+                hiddenPlayer = Array.FindAll(playerAdapter.GetComponentsInChildren<Renderer>(), r => r.enabled);
+                foreach (var r in hiddenPlayer) r.enabled = false;
+            }
             _originPos = targetCamera.transform.position;
             _originRot = targetCamera.transform.rotation;
             _destPos = cameraPoint.position;
@@ -306,8 +313,18 @@ namespace LeftBehind.Runtime
             }
         }
 
+        public bool DispatchHotspot(InspectHotspot spot)
+        {
+            if (!IsActiveReady || spot == null || !spot.isClickable || !_registeredHotspots.Contains(spot)
+                || (NarrationBar.Instance != null && NarrationBar.Instance.IsShowing)) return false;
+            OnHotspotClicked?.Invoke(spot);
+            return true;
+        }
+
         private void FinishExit(bool notify = true)
         {
+            foreach (var r in hiddenPlayer) if (r != null) r.enabled = true;
+            hiddenPlayer = Array.Empty<Renderer>();
             InspectableAdapter exitedTarget = _currentTarget;
 
             _currentTarget = null;
@@ -387,7 +404,7 @@ namespace LeftBehind.Runtime
             {
                 InspectHotspot clicked = _hoveredHotspot;
                 clicked.TriggerClick();
-                OnHotspotClicked?.Invoke(clicked);
+                DispatchHotspot(clicked);
             }
         }
 

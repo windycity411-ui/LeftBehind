@@ -30,6 +30,7 @@ namespace LeftBehind.Save
     public sealed class SaveGameV2
     {
         public int version = 2;
+        public int firstDayStep, firstDayFlags;
         public string mapName = "LB_Bongdam_Blockout";
         public int homeWay;
         public PlayerTransformState player;

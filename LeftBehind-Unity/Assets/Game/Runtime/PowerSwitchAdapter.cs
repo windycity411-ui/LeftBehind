@@ -6,6 +6,8 @@ namespace LeftBehind.Runtime
     // and resolves active Blackout crises for that region.
     public sealed class PowerSwitchAdapter : InteractableAdapterBase
     {
+        public bool inspectOnly;
+        public override bool CanInteract(string actorId) => !inspectOnly && base.CanInteract(actorId);
         public string regionId = "lobby";
 
         public override string InteractionPrompt =>

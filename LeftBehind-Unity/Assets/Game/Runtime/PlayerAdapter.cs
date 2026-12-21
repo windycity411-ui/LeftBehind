@@ -128,7 +128,7 @@ namespace LeftBehind.Runtime
 
             // 클로즈업 조사·대화 중에는 이동·점프·드래그·E 입력을 잠근다 (InspectView).
             bool isInspecting = InspectView.Instance != null && InspectView.Instance.IsInspecting;
-            bool uiOpen = isInspecting || session.ShowInventoryPanel || session.ShowCraftPanel || session.ShowCookPanel || session.ShowFeaturePanel || session.MapModel.IsFullMapOpen;
+            bool uiOpen = FirstDayQuest.InputLocked || isInspecting || session.ShowInventoryPanel || session.ShowCraftPanel || session.ShowCookPanel || session.ShowFeaturePanel || session.MapModel.IsFullMapOpen;
             bool run = true;
             if (!uiOpen)
             {
@@ -192,7 +192,7 @@ namespace LeftBehind.Runtime
             transform.rotation = Quaternion.Euler(0f, session.Player.YawDegrees, 0f);
 
             // Apply vertical pitch to third-person camera orbiting around player shoulder pivot.
-            if (_camTransform != null)
+            if (_camTransform != null && !isInspecting)
             {
                 float pitch = Mathf.Clamp(defaultPitchDegrees + session.Player.PitchDegrees, -45f, 70f);
                 Quaternion orbit = Quaternion.Euler(pitch, 0f, 0f);

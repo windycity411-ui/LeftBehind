@@ -57,6 +57,7 @@ namespace LeftBehind.Core
                 { "BikeChain", 3 },
                 { "MachineOil", 5 },
                 { "Gasoline", 3 },
+                { "MomsDiary", 1 },
                 { "Rice", 10 },
                 { "Vegetables", 10 },
                 { "InstantNoodles", 10 },

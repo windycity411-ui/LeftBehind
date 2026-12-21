@@ -7,7 +7,7 @@ using LeftBehind.Runtime;
 using LeftBehind.World;
 using LeftBehind.Player;
 
-public static class BuildBongdamScene
+public static partial class BuildBongdamScene
 {
     public const string DataPath = "Assets/Game/World/bongdam_blockout.json";
     public const string ScenePath = "Assets/Scenes/LB_Bongdam_Blockout.unity";
@@ -267,6 +267,7 @@ public static class BuildBongdamScene
         if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
             Directory.CreateDirectory(dir);
 
+        InstallFirstDay(session, home202Center, landmarkPos, playerAdapter, diary);
         if (!EditorSceneManager.SaveScene(scene, ScenePath))
             throw new Exception("Failed to save scene: " + ScenePath);
 

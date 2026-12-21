@@ -1,5 +1,6 @@
 {
   "entries": [
+    { "id": "ui_bag_full", "speaker": "", "text": "가방 공간이 부족합니다." },
     { "id": "o_step1", "speaker": "", "text": "엄마 방에 가보자" },
     { "id": "o_step2", "speaker": "", "text": "현관 옆 두꺼비집을 올리자" },
     { "id": "o_step3", "speaker": "", "text": "위층에 가보자" },
