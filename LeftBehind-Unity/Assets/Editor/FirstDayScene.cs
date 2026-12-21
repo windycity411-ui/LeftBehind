@@ -21,7 +21,12 @@ public sealed class FirstDayScene : IProcessSceneWithReport
             throw new BuildFailedException("Missing Bongdam object: " + (id ?? typeof(T).Name));
         }
         var session=Find<GameSession>();
-        if (session.GetComponent<FirstDayQuest>() != null) return;
+        if (session.TryGetComponent<FirstDayQuest>(out var first))
+        {
+            if (!session.GetComponent<GardenQuest>()) BuildBongdamScene.InstallGarden(first,
+                Find<CropPlotAdapter>("CropPlot_01"), Find<PickupAdapter>("Pickup_ScrapWood"));
+            return;
+        }
         var market=Find<Transform>("Building_UrbanCenterPlaza").position;
         market.y=0;
         BuildBongdamScene.InstallFirstDay(session,Find<Transform>("Building_202_Prototype").position,
@@ -31,6 +36,57 @@ public sealed class FirstDayScene : IProcessSceneWithReport
 
 public static partial class BuildBongdamScene
 {
+    public static void InstallGarden(FirstDayQuest first,CropPlotAdapter original,PickupAdapter wood)
+    {
+        var session=first.GetComponent<GameSession>();
+        var garden=session.gameObject.AddComponent<GardenQuest>();
+        garden.first=first;
+        garden.wood=wood;
+        var center=original.transform.position;
+        var timber=CreateMat("GardenTimber",new Color(.56f,.32f,.14f));
+        var frame=new GameObject("GardenFrame");
+        frame.transform.SetParent(first.transform,false);
+        garden.edging=frame;
+        garden.beds=new CropPlotAdapter[3];
+        garden.beds[0]=original;
+        for (int i=0;i<3;i++)
+        {
+            var pos=center+Vector3.right*(i==0?0:i==1?-1.75f:1.75f);
+            if (i!=0)
+            {
+                var bed=CreateProp<CropPlotAdapter>(session,"yard_bed_0"+(i+1),pos,original.transform.localScale,
+                    new Color(.35f,.22f,.1f));
+                bed.transform.SetParent(first.transform,true);
+                garden.beds[i]=bed;
+                bed.locked=true;
+            }
+            foreach (int side in new[]{-1,1})
+            {
+                MakeBox(frame.transform,"Edge",pos+new Vector3(0,.04f,side*.76f),new Vector3(1.6f,.36f,.08f),timber);
+                MakeBox(frame.transform,"Edge",pos+new Vector3(side*.76f,.04f,0),new Vector3(.08f,.36f,1.48f),timber);
+            }
+        }
+        var sign=new GameObject("insp_garden");
+        sign.transform.SetParent(first.transform,false);
+        sign.transform.position=center+new Vector3(0,.65f,1.35f);
+        var a=sign.AddComponent<InspectableAdapter>();
+        garden.sign=a;
+        a.session=session;
+        a.targetId=sign.name;
+        a.displayName="텃밭 팻말";
+        a.allowInteract=false;
+        MakeBox(sign.transform,"Post",Vector3.down*.4f,new Vector3(.1f,.8f,.1f),timber);
+        var board=MakeBox(sign.transform,"hs_garden",Vector3.zero,new Vector3(.9f,.48f,.1f),timber);
+        var hit=board.AddComponent<InspectHotspot>();
+        hit.hotspotId="hs_garden";
+        a.hotspots=new[]{hit};
+        var cam=new GameObject("InspectCam").transform;
+        cam.SetParent(sign.transform,false);
+        cam.localPosition=new Vector3(0,.45f,1.2f);
+        cam.LookAt(sign.transform.position);
+        a.inspectCameraPoint=cam;
+    }
+
     public static void InstallFirstDay(GameSession session, Vector3 origin, Vector3 market,
         PlayerAdapter player, QuestItemAdapter diary)
     {
@@ -121,6 +177,8 @@ public static partial class BuildBongdamScene
         CreatePickup(session,"search_box_02","InstantNoodles",1,f3+new Vector3(8.65f,.3f,-3.45f),cream.color);
         CreatePickup(session,"search_box_03","ScrapWood",1,front+new Vector3(3,.3f,-3),wood.color);
 
+        InstallGarden(q,Find("CropPlot_01").GetComponent<CropPlotAdapter>(),
+            Find("Pickup_ScrapWood").GetComponent<PickupAdapter>());
         UnityEngine.Object.DestroyImmediate(diary);
         for (int i=0;i<cfg.inspections.Length;i++)
         {

@@ -1,12 +1,28 @@
 {
   "entries": [
+    {"id":"o_garden_9","speaker":"","text":"Tab을 눌러 창고의 폐목재를 가방으로 옮기자"},
+    {"id":"o_garden_10","speaker":"","text":"Tab을 눌러 창고의 채소 씨앗을 가방으로 옮기자"},
+    {"id": "o_garden_2", "speaker": "", "text": "폐목재 3개를 가방에 모으자"},
+    {"id": "o_garden_3", "speaker": "", "text": "팻말을 조사해 폐목재 3개로 텃밭을 만들자"},
+    {"id": "o_garden_4", "speaker": "", "text": "밭에서 E를 눌러 상추를 심자"},
+    {"id": "o_garden_5", "speaker": "", "text": "202호에 돌아가 민지에게 텃밭을 소개하자"},
+    {"id": "o_garden_7", "speaker": "", "text": "팻말 옆 남은 나무로 텃밭을 만들자"},
+    {"id": "o_garden_8", "speaker": "", "text": "팻말 옆에 남은 씨앗으로 상추를 심자"},
+    {"id": "g_trace", "speaker": "", "text": "팻말에 익숙한 글씨가 남아 있다. 눌러서 읽어 보자."},
+    {"id": "g_found", "speaker": "", "text": "‘여기에 상추를 심자.’ 엄마 글씨다. 나무로 테두리부터 만들자."},
+    {"id": "g_frame", "speaker": "", "text": "팻말을 눌러 폐목재 3개로 텃밭을 만들자."},
+    {"id": "g_built", "speaker": "", "text": "이제 세 칸이네. 엄마가 말한 상추를 심어 볼까?"},
+    {"id": "g_spare", "speaker": "", "text": "팻말 옆에 남은 게 있다. 팻말을 눌러 바로 쓰자."},
+    {"id": "g_seed", "speaker": "", "text": "남아 있던 씨앗 한 알을 심었다."},
+    {"id": "g_player", "speaker": "나", "text": "민지야, 앞마당에 텃밭을 만들었어. 같이 돌볼래?"},
+    {"id": "g_minji", "speaker": "민지", "text": "응. 내가 일할 때 텃밭을 돌볼게. 나중에 같이 쌈 싸 먹자."},
     { "id": "ui_bag_full", "speaker": "", "text": "가방 공간이 부족합니다." },
     { "id": "o_step1", "speaker": "", "text": "엄마 방에 가보자" },
     { "id": "o_step2", "speaker": "", "text": "현관 옆 두꺼비집을 올리자" },
     { "id": "o_step3", "speaker": "", "text": "위층에 가보자" },
     { "id": "o_step4", "speaker": "", "text": "중앙상가에서 쌀을 찾자" },
     { "id": "o_step5", "speaker": "", "text": "민지네 조리대에서 밥을 짓자" },
-    { "id": "o_rooftop", "speaker": "", "text": "옥상에 가보자 (선택)" },
+    { "id": "o_garden_1", "speaker": "", "text": "앞마당 텃밭 팻말을 조사하자 (선택)" },
 
     { "id": "t_intro_01", "speaker": "", "text": "…조용하다. 휴대폰은 꺼져 있다." },
     { "id": "t_intro_02", "speaker": "", "text": "엄마 방에 가보자." },
@@ -38,6 +54,7 @@
     { "id": "t_minji_04", "speaker": "민지", "text": "…진짜 밥이다." },
     { "id": "t_minji_05", "speaker": "민지", "text": "나 혼자 있기 싫어. 같이 지내도 돼?" },
     { "id": "t_player_02", "speaker": "나", "text": "응. 같이 있자." },
-    { "id": "t_diary_p3", "speaker": "", "text": "옥상에 화분을 몇 개 올려뒀어. 상추는 금방 자라." }
+    { "id": "t_diary_p3", "speaker": "", "text": "건물 앞에 비어 있는 땅이 조금 있다.\n봄이 오면 아이와 함께 작은 텃밭을 만들어 볼 생각이다.\n상추는 금방 자라니까 처음 키우기에도 좋겠지.\n직접 키운 상추로 같이 쌈을 싸 먹으면 참 좋겠다." }
   ]
 }
+

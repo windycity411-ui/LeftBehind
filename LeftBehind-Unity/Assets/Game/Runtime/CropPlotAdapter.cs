@@ -6,6 +6,8 @@ namespace LeftBehind.Runtime
 {
     public sealed class CropPlotAdapter : InteractableAdapterBase
     {
+        public bool locked;
+        public override bool CanInteract(string actorId) => !locked && base.CanInteract(actorId);
         public CropPlotService Plot { get; private set; }
 
         protected override void Start()
@@ -41,7 +43,7 @@ namespace LeftBehind.Runtime
 
         public override bool TryInteract(string actorId)
         {
-            if (Plot == null)
+            if (locked || Plot == null)
                 return false;
 
             if (!Plot.State.planted)
@@ -63,3 +65,4 @@ namespace LeftBehind.Runtime
         }
     }
 }
+

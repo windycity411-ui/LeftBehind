@@ -234,6 +234,7 @@ namespace LeftBehind.Runtime
 
         void Enter(InspectableAdapter station)
         {
+            if (Array.IndexOf(stations,station)<0) return;
             bar.ForceClear();
             ResetProps();
             var cfg = Array.Find(data.inspections,x => x.inspectId == station.name);
@@ -244,7 +245,7 @@ namespace LeftBehind.Runtime
 
         void Exit(InspectableAdapter station)
         {
-            if (station == null) return;
+            if (station == null || Array.IndexOf(stations,station)<0) return;
             StopAllCoroutines();
             busy = collecting = false;
             page = -1;
@@ -282,6 +283,7 @@ namespace LeftBehind.Runtime
                 view.CurrentTarget == null || !view.CurrentTarget.allowInteract ||
                 !h.transform.IsChildOf(view.CurrentTarget.transform)) return;
             var cfg = Array.Find(data.inspections,x => x.step == Step);
+            if (cfg == null || view.CurrentTarget.name != cfg.inspectId) return;
             var spec = Array.Find(cfg.hotspots,x => x.id == h.hotspotId);
             if (spec == null) return;
             StartCoroutine(Act(h,spec));

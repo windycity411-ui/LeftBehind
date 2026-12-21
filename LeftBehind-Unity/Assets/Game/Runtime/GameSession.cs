@@ -236,6 +236,8 @@ namespace LeftBehind.Runtime
             var list = Npcs.Capture();
             for (int i = 0; i < list.Length; ++i)
             {
+                if (list[i].npcId == "npc_minji" && TryGetComponent<GardenQuest>(out var garden) && garden.Step < 6)
+                    continue;
                 if (list[i].alive && list[i].role == NpcRole.Farmer && list[i].activity == NpcActivity.Work)
                     return 1.2f;
             }
@@ -408,6 +410,8 @@ namespace LeftBehind.Runtime
             return new SaveGameV2
             {
                 version = 2,
+                gardenStep = GetComponent<GardenQuest>()?.Step ?? 0,
+                gardenFlags = GetComponent<GardenQuest>()?.Flags ?? 0,
                 firstDayStep = GetComponent<FirstDayQuest>()?.Step ?? 0,
                 firstDayFlags = GetComponent<FirstDayQuest>()?.Flags ?? 0,
                 mapName = mapName,
@@ -469,7 +473,8 @@ namespace LeftBehind.Runtime
         public bool ValidateRestoreData(SaveGameV2 data, out string error)
         {
             error = null;
-            if (!SaveStorageService.Validate(data) || !FirstDayQuest.Valid(data.firstDayStep, data.firstDayFlags))
+            if (!SaveStorageService.Validate(data) || !FirstDayQuest.Valid(data.firstDayStep, data.firstDayFlags) ||
+                !GardenQuest.Valid(data.firstDayStep,data.gardenStep,data.gardenFlags))
             {
                 error = "Invalid save schema or inventory rows.";
                 return false;
@@ -680,7 +685,7 @@ namespace LeftBehind.Runtime
             var savedQuests = data.quests ?? Array.Empty<QuestStateEntry>();
             // The durable step/flags are authoritative. Drop the old standalone diary and rebuild this entry.
             if (GetComponent<FirstDayQuest>() != null)
-                savedQuests = Array.FindAll(savedQuests, q => q.questId != "q_moms_diary" && q.questId != "q_first_day");
+                savedQuests = Array.FindAll(savedQuests, q => q.questId != "q_moms_diary" && q.questId != "q_first_day" && q.questId != "q_moms_garden");
             if (!Quests.TryRestore(savedQuests, data.unlockedLore ?? Array.Empty<string>()))
             {
                 LastLoadError = "Quest restore rejected.";
@@ -783,6 +788,7 @@ namespace LeftBehind.Runtime
             }
 
             GetComponent<FirstDayQuest>()?.Restore(data.firstDayStep, data.firstDayFlags);
+            GetComponent<GardenQuest>()?.Restore(data.gardenStep);
             LastLoadError = string.Empty;
             return true;
         }
@@ -879,3 +885,4 @@ namespace LeftBehind.Runtime
         }
     }
 }
+

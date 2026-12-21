@@ -31,6 +31,7 @@ namespace LeftBehind.Save
     {
         public int version = 2;
         public int firstDayStep, firstDayFlags;
+        public int gardenStep, gardenFlags;
         public string mapName = "LB_Bongdam_Blockout";
         public int homeWay;
         public PlayerTransformState player;
@@ -64,3 +65,4 @@ namespace LeftBehind.Save
         public string[] consumedActors = Array.Empty<string>();
     }
 }
+
