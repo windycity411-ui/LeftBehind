@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" font-family="'Pretendard','Malgun Gothic',sans-serif">
+  <rect width="1120" height="620" fill="#1E242B"/>
+  <text x="32" y="40" fill="#F2EFE9" font-size="21" font-weight="bold">LEFT BEHIND · 202동 옥상 3인칭 낮·야간 시뮬레이션 및 공용 12색 팔레트</text>
+  <text x="32" y="63" fill="#9A9E9C" font-size="13">플레이 카메라 거리에서 캐릭터(노란 재킷·배낭)와 C 소품 3종(화분·물뿌리개·수확 상자) 가독성 및 조명 대비 점검 시트 (시안 미리보기)</text>
+
+  <!-- Left: 3rd-Person Daytime View -->
+  <g transform="translate(32,84)">
+    <rect width="516" height="310" rx="8" fill="#BFD6E2" stroke="#607989" stroke-width="1.5"/>
+    <!-- Distant hills & apt 203 -->
+    <polygon points="0,165 130,118 270,145 420,108 516,138 516,190 0,190" fill="#4A6644"/>
+    <rect x="372" y="72" width="76" height="106" fill="#E4DAC4" stroke="#607989" stroke-width="1"/>
+    <text x="394" y="102" fill="#5C534E" font-size="16" font-weight="bold">203</text>
+    <!-- Rooftop floor & warm sunlight / cool shadow -->
+    <rect x="0" y="178" width="516" height="132" rx="4" fill="#9A9E9C"/>
+    <polygon points="0,178 185,178 245,310 0,310" fill="#607989" fill-opacity="0.45"/>
+    <!-- Parapet -->
+    <rect x="0" y="152" width="350" height="28" fill="#E4DAC4" stroke="#9A9E9C" stroke-width="1.5"/>
+    <rect x="445" y="152" width="71" height="28" fill="#E4DAC4"/>
+    <!-- Penthouse left -->
+    <rect x="18" y="62" width="128" height="122" fill="#E4DAC4" stroke="#607989" stroke-width="1.5"/>
+    <rect x="52" y="102" width="44" height="82" fill="#607989"/>
+    <rect x="54" y="34" width="54" height="28" rx="3" fill="#5B829E"/>
+
+    <!-- Rooftop Props (Right foreground/midground) with contact shadows -->
+    <!-- Harvest Crate -->
+    <ellipse cx="412" cy="248" rx="36" ry="8" fill="#607989" fill-opacity="0.6"/>
+    <rect x="380" y="216" width="62" height="30" fill="#B86B43" stroke="#5C534E" stroke-width="1.5"/>
+    <rect x="386" y="207" width="50" height="14" fill="#77985E"/>
+    <circle cx="422" cy="212" r="5" fill="#C94F44"/>
+
+    <!-- Watering Can -->
+    <ellipse cx="332" cy="256" rx="24" ry="6" fill="#607989" fill-opacity="0.6"/>
+    <rect x="316" y="226" width="26" height="28" rx="2" fill="#5B829E"/>
+    <polygon points="342,244 362,228 365,233 342,250" fill="#5B829E"/>
+    <rect x="310" y="220" width="24" height="6" fill="none" stroke="#5B829E" stroke-width="3"/>
+
+    <!-- Terracotta Pot + Tomato -->
+    <ellipse cx="272" cy="244" rx="22" ry="6" fill="#607989" fill-opacity="0.6"/>
+    <polygon points="256,216 288,216 283,244 261,244" fill="#B86B43"/>
+    <circle cx="272" cy="198" r="18" fill="#77985E"/>
+    <circle cx="265" cy="196" r="4.5" fill="#C94F44"/>
+    <circle cx="280" cy="202" r="4.5" fill="#C94F44"/>
+
+    <!-- 3rd-Person Character (Back view: Ochre jacket + Green backpack + Red charm) -->
+    <ellipse cx="176" cy="292" rx="32" ry="8" fill="#607989" fill-opacity="0.7"/>
+    <rect x="160" y="236" width="13" height="52" fill="#5C534E"/>
+    <rect x="179" y="236" width="13" height="52" fill="#5C534E"/>
+    <rect x="158" y="284" width="16" height="8" rx="2" fill="#F2EFE9"/>
+    <rect x="178" y="284" width="16" height="8" rx="2" fill="#F2EFE9"/>
+    <rect x="150" y="176" width="52" height="64" rx="8" fill="#E4AC46"/>
+    <rect x="158" y="184" width="36" height="46" rx="5" fill="#4A6644"/>
+    <circle cx="188" cy="222" r="5" fill="#C94F44"/>
+    <circle cx="176" cy="158" r="16" fill="#5C534E"/>
+
+    <rect x="12" y="12" width="214" height="26" rx="4" fill="#1E242B" fill-opacity="0.78"/>
+    <text x="22" y="29" fill="#FFF1D6" font-size="12.5" font-weight="bold">낮 (따뜻한 오후 주광 + 청회색 그늘)</text>
+  </g>
+
+  <!-- Right: 3rd-Person Night / Outage (P7) View -->
+  <g transform="translate(568,84)">
+    <rect width="520" height="310" rx="8" fill="#18222D" stroke="#607989" stroke-width="1.5"/>
+    <polygon points="0,165 130,118 270,145 420,108 520,138 520,190 0,190" fill="#1F2E28"/>
+    <rect x="372" y="72" width="76" height="106" fill="#2A3540"/>
+    <text x="394" y="102" fill="#607989" font-size="16" font-weight="bold">203</text>
+    <!-- Rooftop night floor -->
+    <rect x="0" y="178" width="520" height="132" rx="4" fill="#2E3842"/>
+    <!-- Warm string light glow pool on rooftop farm -->
+    <ellipse cx="335" cy="242" rx="145" ry="52" fill="#D97A3E" fill-opacity="0.28"/>
+    <rect x="0" y="152" width="350" height="28" fill="#3B4650"/>
+    <rect x="445" y="152" width="75" height="28" fill="#3B4650"/>
+    <rect x="18" y="62" width="128" height="122" fill="#37424C"/>
+    <rect x="52" y="102" width="44" height="82" fill="#222B33"/>
+    <rect x="54" y="34" width="54" height="28" rx="3" fill="#2F495C"/>
+
+    <!-- String lights cable & warm bulbs -->
+    <path d="M 146 92 Q 290 128 455 95" stroke="#5C534E" stroke-width="2" fill="none"/>
+    <circle cx="215" cy="108" r="5" fill="#E4AC46"/>
+    <circle cx="285" cy="114" r="5" fill="#D97A3E"/>
+    <circle cx="355" cy="112" r="5" fill="#E4AC46"/>
+    <circle cx="420" cy="103" r="5" fill="#D97A3E"/>
+
+    <!-- Props under warm string lights -->
+    <rect x="380" y="216" width="62" height="30" fill="#8C5132"/>
+    <rect x="386" y="207" width="50" height="14" fill="#587345"/>
+    <circle cx="422" cy="212" r="5" fill="#C94F44"/>
+
+    <rect x="316" y="226" width="26" height="28" rx="2" fill="#496B82"/>
+    <polygon points="342,244 362,228 365,233 342,250" fill="#496B82"/>
+
+    <polygon points="256,216 288,216 283,244 261,244" fill="#8C5132"/>
+    <circle cx="272" cy="198" r="18" fill="#587345"/>
+    <circle cx="265" cy="196" r="4.5" fill="#C94F44"/>
+    <circle cx="280" cy="202" r="4.5" fill="#C94F44"/>
+
+    <!-- Character readable in low light via high-value ochre jacket -->
+    <rect x="160" y="236" width="13" height="52" fill="#2C2A29"/>
+    <rect x="179" y="236" width="13" height="52" fill="#2C2A29"/>
+    <rect x="158" y="284" width="16" height="8" rx="2" fill="#C5C2BC"/>
+    <rect x="178" y="284" width="16" height="8" rx="2" fill="#C5C2BC"/>
+    <rect x="150" y="176" width="52" height="64" rx="8" fill="#C9963B"/>
+    <rect x="158" y="184" width="36" height="46" rx="5" fill="#354A31"/>
+    <circle cx="188" cy="222" r="5" fill="#C94F44"/>
+    <circle cx="176" cy="158" r="16" fill="#2C2A29"/>
+
+    <rect x="12" y="12" width="265" height="26" rx="4" fill="#0F151C" fill-opacity="0.82"/>
+    <text x="22" y="29" fill="#E4AC46" font-size="12.5" font-weight="bold">야간·정전(P7) (푸른 암부 + 거점 난색 줄조명)</text>
+  </g>
+
+  <!-- Bottom: 12-Color Shared Palette Swatch Bar -->
+  <g transform="translate(32,414)">
+    <rect width="1056" height="182" rx="8" fill="#262E36" stroke="#607989" stroke-width="1.5"/>
+    <text x="18" y="28" fill="#F2EFE9" font-size="15" font-weight="bold">공용 12색 팔레트 (`M_LB_*` 반무광 Roughness 0.75~0.90 · Quaternius / Kenney / Blender 모듈 통합)</text>
+
+    <!-- 12 swatches in 2 rows of 6 -->
+    <g transform="translate(18,44)" font-size="11">
+      <rect x="0"   y="0" width="162" height="54" rx="5" fill="#E4DAC4"/><text x="10" y="22" fill="#1E242B" font-weight="bold">외벽 크림베이지</text><text x="10" y="40" fill="#1E242B">#E4DAC4 · CreamWall</text>
+      <rect x="172" y="0" width="162" height="54" rx="5" fill="#9A9E9C"/><text x="182" y="22" fill="#1E242B" font-weight="bold">노후 콘크리트</text><text x="182" y="40" fill="#1E242B">#9A9E9C · AgedConcrete</text>
+      <rect x="344" y="0" width="162" height="54" rx="5" fill="#607989"/><text x="354" y="22" fill="#F2EFE9" font-weight="bold">그늘 청회색</text><text x="354" y="40" fill="#F2EFE9">#607989 · ShadowSlate</text>
+      <rect x="516" y="0" width="162" height="54" rx="5" fill="#5C534E"/><text x="526" y="22" fill="#F2EFE9" font-weight="bold">녹슨 슬레이트</text><text x="526" y="40" fill="#F2EFE9">#5C534E · RustSlate</text>
+      <rect x="688" y="0" width="162" height="54" rx="5" fill="#77985E"/><text x="698" y="22" fill="#1E242B" font-weight="bold">잎사귀 올리브</text><text x="698" y="40" fill="#1E242B">#77985E · LeafOlive</text>
+      <rect x="860" y="0" width="162" height="54" rx="5" fill="#4A6644"/><text x="870" y="22" fill="#F2EFE9" font-weight="bold">짙은 수풀·배낭</text><text x="870" y="40" fill="#F2EFE9">#4A6644 · DeepFoliage</text>
+
+      <rect x="0"   y="66" width="162" height="54" rx="5" fill="#B86B43"/><text x="10" y="88" fill="#F2EFE9" font-weight="bold">테라코타·수확상자</text><text x="10" y="106" fill="#F2EFE9">#B86B43 · Terracotta</text>
+      <rect x="172" y="66" width="162" height="54" rx="5" fill="#D97A3E"/><text x="182" y="88" fill="#1E242B" font-weight="bold">거점 천막 오렌지</text><text x="182" y="106" fill="#1E242B">#D97A3E · TarpOrange</text>
+      <rect x="344" y="66" width="162" height="54" rx="5" fill="#E4AC46"/><text x="354" y="88" fill="#1E242B" font-weight="bold">생존자 황토옐로</text><text x="354" y="106" fill="#1E242B">#E4AC46 · JacketOchre</text>
+      <rect x="516" y="66" width="162" height="54" rx="5" fill="#5B829E"/><text x="526" y="88" fill="#F2EFE9" font-weight="bold">급수 스틸블루</text><text x="526" y="106" fill="#F2EFE9">#5B829E · WaterBlue</text>
+      <rect x="688" y="66" width="162" height="54" rx="5" fill="#C94F44"/><text x="698" y="88" fill="#F2EFE9" font-weight="bold">포인트 코랄레드</text><text x="698" y="106" fill="#F2EFE9">#C94F44 · CoralRed</text>
+      <rect x="860" y="66" width="162" height="54" rx="5" fill="#F2EFE9" stroke="#607989"/><text x="870" y="88" fill="#1E242B" font-weight="bold">간판 오프화이트</text><text x="870" y="106" fill="#1E242B">#F2EFE9 · SignOffWhite</text>
+    </g>
+  </g>
+</svg>
