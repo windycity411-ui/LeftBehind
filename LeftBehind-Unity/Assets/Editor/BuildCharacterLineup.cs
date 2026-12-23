@@ -22,12 +22,15 @@ public static class BuildCharacterLineup
             set = AssetDatabase.LoadAssetAtPath<SurvivorModelSet>(SurvivorAssetSetup.ModelSetPath);
         }
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        // NewScene(Single) unloads unused assets, so (re)load the model set afterwards.
+        set = AssetDatabase.LoadAssetAtPath<SurvivorModelSet>(SurvivorAssetSetup.ModelSetPath);
 
         var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
         ground.name = "Ground";
         ground.transform.localScale = new Vector3(3f, 1f, 2f);
-        var gm = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+        var gm = SurvivorAssetSetup.MakeLit("M_LB_LineupGround", null, 0.1f);
         gm.SetColor("_BaseColor", new Color32(0x9A, 0x9E, 0x9C, 255));
+        AssetDatabase.SaveAssets();
         ground.GetComponent<Renderer>().sharedMaterial = gm;
 
         var sun = new GameObject("Sun").AddComponent<Light>();

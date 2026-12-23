@@ -61,11 +61,19 @@ public static class SurvivorAssetSetup
         AssetDatabase.Refresh();
     }
 
-    private static Material MakeLit(string name, string texPath, float smoothness = 0.15f)
+    // Shader.Find can miss URP Lit in editor scripts before the shader is loaded; fall back to the package asset.
+    public static Shader LitShader()
+    {
+        return Shader.Find("Universal Render Pipeline/Lit")
+            ?? AssetDatabase.LoadAssetAtPath<Shader>("Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader")
+            ?? Shader.Find("Standard");
+    }
+
+    public static Material MakeLit(string name, string texPath, float smoothness = 0.15f)
     {
         string path = MatDir + "/" + name + ".mat";
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-        var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        var shader = LitShader();
         if (mat == null)
         {
             mat = new Material(shader);
@@ -114,11 +122,13 @@ public static class SurvivorAssetSetup
         return $"{Path.GetFileNameWithoutExtension(path)}(mats {mapped}/{names.Count}, avatar {(avatar != null && avatar.isHuman && avatar.isValid ? "human" : "INVALID")})";
     }
 
+    // UAL clips are named like "Armature|Idle_Loop"; match on the part after '|' so "Swim_Idle_Loop" etc. don't win.
     private static AnimationClip PickClip(List<AnimationClip> clips, string preferred, string fallback)
     {
-        return clips.FirstOrDefault(c => c.name.ToLowerInvariant() == preferred)
-            ?? clips.FirstOrDefault(c => c.name.ToLowerInvariant().Contains(preferred))
-            ?? clips.FirstOrDefault(c => c.name.ToLowerInvariant().Contains(fallback));
+        string Short(AnimationClip c) { var n = c.name.ToLowerInvariant(); int i = n.LastIndexOf('|'); return i >= 0 ? n.Substring(i + 1) : n; }
+        return clips.FirstOrDefault(c => Short(c) == preferred)
+            ?? clips.FirstOrDefault(c => Short(c).StartsWith(fallback))
+            ?? clips.FirstOrDefault(c => Short(c).Contains(fallback));
     }
 
     private static AnimatorController BuildController(out string report)

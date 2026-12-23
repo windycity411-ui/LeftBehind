@@ -15,6 +15,18 @@ namespace LeftBehind.Runtime
         private readonly Dictionary<string, Renderer> _parts = new Dictionary<string, Renderer>();
         private MaterialPropertyBlock _block;
 
+        // Property blocks are not saved with scenes, so keep the look and re-apply it whenever the object is enabled
+        // (scene load, entering Play mode, prefab instantiation).
+        [SerializeField] private CharacterAppearanceState state;
+        [SerializeField] private bool hasState;
+
+        public CharacterAppearanceState State => state;
+
+        private void OnEnable()
+        {
+            if (hasState) ApplyResolved(AppearanceCatalog.Resolve(state));
+        }
+
         public ResolvedAppearance Current { get; private set; }
         public bool HasApplied { get; private set; }
 
@@ -26,9 +38,11 @@ namespace LeftBehind.Runtime
                     _parts[r.gameObject.name] = r;
         }
 
-        public void Apply(CharacterAppearanceState state)
+        public void Apply(CharacterAppearanceState look)
         {
-            ApplyResolved(AppearanceCatalog.Resolve(state));
+            state = look;
+            hasState = true;
+            ApplyResolved(AppearanceCatalog.Resolve(look));
         }
 
         public void ApplyResolved(ResolvedAppearance look)
