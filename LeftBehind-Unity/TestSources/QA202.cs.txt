@@ -1,0 +1,82 @@
+using UnityEditor;
+using UnityEngine;
+using LeftBehind.Runtime;
+using System.Linq;
+[InitializeOnLoad]
+public static class QA202{
+ static QA202(){EditorApplication.update+=Tick;}
+ public static void Run(){
+ UnityEditor.SceneManagement.EditorSceneManager.OpenScene(BuildBongdamScene.ScenePath);
+ Object.FindFirstObjectByType<GameSession>().overrideSaveDirectory=System.IO.Path.GetFullPath("QA202Data");
+ SessionState.SetBool("QA202",true);EditorApplication.EnterPlaymode();}
+ static void Tick(){
+ if(!SessionState.GetBool("QA202",false)||!EditorApplication.isPlaying||Time.frameCount<35)return;
+ SessionState.SetBool("QA202",false);
+ try{
+ var a=Object.FindFirstObjectByType<Facade202>();
+ var s=Object.FindFirstObjectByType<GameSession>();
+ var b=Object.FindFirstObjectByType<PlayerAppearanceBinder>();
+ var d=Object.FindFirstObjectByType<QuestItemAdapter>();
+ Debug.Log("QA202 position "+(a.actor.position-a.transform.position)+" model "+(b.View!=null)+" hidden "+!a.panels[1].activeSelf+" generator "+(Object.FindFirstObjectByType<GeneratorAdapter>()!=null));
+ var cam=Camera.main;var rt=new RenderTexture(1440,900,24);cam.targetTexture=rt;cam.Render();cam.Render();RenderTexture.active=rt;var t=new Texture2D(1440,900,TextureFormat.RGB24,false);t.ReadPixels(new Rect(0,0,1440,900),0,0);t.Apply();System.IO.File.WriteAllBytes("play.png",t.EncodeToPNG());cam.targetTexture=null;RenderTexture.active=null;rt.Release();
+var adapter=b.adapter;var p=s.Player;var o=a.transform.position;
+ var ground=typeof(PlayerAdapter).GetMethod("UpdateGroundHeight",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+ Vector3 Pos()=>new Vector3(p.Position.x,p.Position.y,p.Position.z)-o;
+ int errors=0,checks=0;bool fast=false;
+ void Test(bool ok,string label){checks++;if(!ok)errors++;Debug.Log("ROUTE "+(ok?"PASS ":"FAIL ")+label+" "+Pos().ToString("F3"));}
+ void Reset(float x,float y,float z){var v=o+new Vector3(x,y,z);p.Teleport(new LeftBehind.Player.Vec3(v.x,v.y,v.z),0);p.GroundY=v.y;}
+ void Step(float x,float z,float dt){adapter.MoveWithCollision(z,x,dt,fast);ground.Invoke(adapter,null);p.StepVertical(dt);}
+ void Go(float x,float z,float y,string label){
+ float max=0;
+ for(int j=0;j<300;j++){
+ var v=Pos();float dx=x-v.x,dz=z-v.z;float len=Mathf.Sqrt(dx*dx+dz*dz);if(len<.012f)break;
+ float dt=Mathf.Min(fast?1f/24:1f/60,len/(p.WalkSpeed*(fast?p.SprintMultiplier:1)));
+ Step(dx/len,dz/len,dt);var w=Pos();max=Mathf.Max(max,Mathf.Abs(v.y-w.y));if((w-v).sqrMagnitude<.000001f)break;
+ }
+ Test(Mathf.Abs(Pos().x-x)<.04f&&Mathf.Abs(Pos().z-z)<.04f&&Mathf.Abs(Pos().y-y)<.16f&&max<.28f,label+" step="+max.ToString("F2"));}
+ void Door(int f,bool open){
+ string id=f==0?"FrontDoor_1F":"RoomDoor_"+f+"F";
+ var dr=GameObject.Find(id).GetComponent<RoomDoorAdapter>();
+ if(dr.isOpen!=open)dr.TryInteract("player");
+ dr.pivot.localRotation=Quaternion.Euler(0,open?dr.openAngle:0,0);Physics.SyncTransforms();}
+ void Block(float x,float y,float z,float dx,float dz,float min,float max,string label){
+ Reset(x,y,z);for(int i=0;i<50;i++)Step(dx,dz,.033f);
+ var q=Pos();float dist=(q.x-x)*dx+(q.z-z)*dz;Test(dist>=min&&dist<=max&&Mathf.Abs(q.y-y)<.12f,label+" travel="+dist.ToString("F2"));}
+ Physics.SyncTransforms();
+ for(int pass=0;pass<2;pass++){
+ fast=pass==1;Debug.Log("ROUTE MODE "+(fast?"run 24Hz":"walk 60Hz"));
+ for(int f=0;f<=4;f++)Door(f,false);
+ for(int f=1;f<=4;f++){
+ float y=(f-1)*3.2f;
+ Block(2,y,-2,1,0,1.45f,1.7f,"closed "+f);
+ Test(s.Interaction.FindBestTarget("player",p.Position)?.TargetId=="RoomDoor_"+f+"F","nearest door "+f);Door(f,true);Go(5.3f,-2,y,"exit "+f);Go(2,-2,y,"enter "+f);}
+ Block(0,0,-2,0,-1,1.4f,1.7f,"closed entrance");Test(s.Interaction.FindBestTarget("player",p.Position)?.TargetId=="FrontDoor_1F","nearest front");Door(0,true);
+ Block(0,0,0,-1,0,3.4f,3.7f,"west");Block(0,0,0,0,1,3.4f,3.7f,"north");Block(8,0,-2.5f,1,0,.65f,.88f,"east");Block(0,3.2f,-2,0,-1,1.48f,1.7f,"parapet");
+ Block(-3.36f,3.2f,.8f,0,1,.71f,.87f,"desk");Block(-2.48f,3.2f,.36f,0,1,.32f,.47f,"chair");Block(0,3.2f,1,0,1,.9f,1.15f,"bed");
+ Block(2.8f,3.2f,1,0,1,.95f,1.22f,"locker");Block(-1,3.2f,-.5f,-1,0,.68f,.9f,"bench");Block(-1,3.2f,-2.5f,-1,0,.9f,1.12f,"stove");
+ Block(4,0,-9,0,1,.74f,.96f,"generator");Block(0,0,-11,0,1,.32f,.55f,"plot");Block(-3.38f,0,-9,0,1,.65f,.9f,"planter");
+ Block(5.3f,0,-2.6f,0,1,.65f,.9f,"bottom rail");Block(7.9f,9.6f,-2.6f,0,1,.65f,.9f,"top rail");
+ Block(-4,0,-9,0,1,.15f,.34f,"lamp post");
+ Block(2.2f,0,-9,0,1,.8f,1.02f,"wood pickup");Block(-2,0,-9,0,1,.8f,1.02f,"rice pickup");
+ Block(1.8f,0,-6.8f,0,1,.61f,.84f,"column");
+ Block(1.7f,3.2f,-2.8f,1,0,.48f,.63f,"switch");
+ Block(5.4f,0,-11,0,1,.81f,1.04f,"fence");
+ Reset(1.7f,0,-6.8f);for(int i=0;i<50;i++)Step(0,1,.033f);
+ Test(Pos().x<=1.41f&&Pos().z>-5.3f&&Pos().z<-4.39f,"slide past column");
+ Reset(-2.7f,0,0);Step(-1,0,.45f);Test(Pos().x> -3.61f&&Pos().x< -3.52f,"long step west");
+ Reset(0,3.2f,-.5f);Go(-1.47f,1.38f,3.2f,"diary approach");
+ if(pass==0){bool ok=s.Interaction.TryInteractNearest("player",p.Position,out var target);Test(ok&&target==d&&s.Quests.CaptureQuests().First(q=>q.questId=="q_moms_diary").status.ToString()=="Completed","diary nearest "+target?.TargetId);}
+ Go(0,-.5f,3.2f,"spawn");Go(1.8f,-2.1f,3.2f,"door approach");Go(5.3f,-2.1f,3.2f,"corridor");
+ void Down(float y){Go(5.3f,2.9f,y-1.6f,"down west");Go(7.9f,2.9f,y-1.6f,"turn down");Go(7.9f,-2.4f,y-3.2f,"down east");Go(5.3f,-2.4f,y-3.2f,"landing");}
+ Down(3.2f);Go(1.5f,-2.1f,0,"lobby");Go(.1f,-2.7f,0,"entry");Go(.1f,-6.45f,0,"outside");Go(4,-6.45f,0,"generator approach");Test(s.Interaction.FindBestTarget("player",p.Position)?.TargetId=="Generator_Main","nearest generator");Go(.1f,-6.45f,0,"return");Go(.1f,-2.1f,0,"inside");
+ for(int f=0;f<3;f++){float y=f*3.2f;Go(7.9f,-2.1f,y,"up start");Go(7.9f,2.9f,y+1.6f,"up east");Go(5.3f,2.9f,y+1.6f,"turn up");Go(5.3f,-2.1f,y+3.2f,"up west");Go(1.7f,-2.1f,y+3.2f,"room "+(f+2));}
+ Go(5.3f,-2.1f,9.6f,"4F exit");Down(9.6f);Down(6.4f);Go(1.7f,-2.1f,3.2f,"return home");Go(0,-.5f,3.2f,"finish");
+ Go(-1.58f,-.5f,3.2f,"workbench");Go(-1.58f,-2.5f,3.2f,"cooktop");Go(0,-1,3.2f,"turn");Go(2.69f,1.85f,3.2f,"locker access");Go(1.83f,-1.63f,3.2f,"switch approach");Go(2.77f,-1.95f,3.2f,"power switch");
+ Reset(0,0,-6.45f);Go(-2,-6.45f,0,"rice");Go(.15f,-6.45f,0,"path");Go(.15f,-8.03f,0,"plot access");Go(1.32f,-8.43f,0,"around plot");Go(2.22f,-8.43f,0,"wood access");Go(3.78f,-8.43f,0,"generator south");Go(3.78f,-11,0,"leave yard");Go(0,-11,0,"front path");Go(0,-13,0,"sidewalk");
+ }
+ Debug.Log("ROUTE TOTAL "+checks+" FAILURES "+errors);
+ EditorApplication.Exit(0);
+ }catch(System.Exception e){Debug.LogError("QA202 "+e);EditorApplication.Exit(1);}
+ }
+}
+

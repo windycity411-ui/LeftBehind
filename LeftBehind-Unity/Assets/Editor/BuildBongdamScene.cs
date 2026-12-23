@@ -281,7 +281,7 @@ public static class BuildBongdamScene
         }
         CreateProp<GeneratorAdapter>(session, "Generator_Main", yardBase + new Vector3(4.0f, 0.45f, 1.0f), new Vector3(1.0f, 0.9f, 0.7f), new Color(0.25f, 0.5f, 0.3f));
         var sw = CreateProp<PowerSwitchAdapter>(session, "PowerSwitch_Lobby", f2Base + new Vector3(2.8f, 1.0f, -2.8f), new Vector3(0.5f, 0.8f, 0.3f), new Color(0.85f, 0.75f, 0.2f));
-        sw.regionId = "lobby";
+        sw.regionId = "lobby"; Bongdam202.Dress(); Real202.Dress();
 
         string dir = Path.GetDirectoryName(ScenePath);
         if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -542,3 +542,5 @@ public static class BuildBongdamScene
         return comp;
     }
 }
+
+

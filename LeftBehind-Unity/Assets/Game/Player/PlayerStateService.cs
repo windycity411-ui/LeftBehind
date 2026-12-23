@@ -79,6 +79,8 @@ namespace LeftBehind.Player
             IsMoving = true;
         }
 
+        public void ResolveHorizontal(float x,float z) { Position = new Vec3(x,Position.y,z); }
+
         public bool TryJump()
         {
             if (!IsGrounded)
@@ -156,3 +158,4 @@ namespace LeftBehind.Player
         }
     }
 }
+
