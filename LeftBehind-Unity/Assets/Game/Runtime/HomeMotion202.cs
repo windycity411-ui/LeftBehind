@@ -3,8 +3,9 @@ using LeftBehind.Player;
 namespace LeftBehind.Runtime {
  public sealed class HomeMotion202:MonoBehaviour {
   public Transform home;
+  public bool includeLane;
   readonly RaycastHit[] hits=new RaycastHit[64];
-  public bool Near(Vec3 p) => home && Mathf.Abs(p.x-home.position.x)<17 && Mathf.Abs(p.z-home.position.z)<19;
+  public bool Near(Vec3 p) => home && Mathf.Abs(p.x-home.position.x)<(includeLane?42:17) && Mathf.Abs(p.z-home.position.z)<(includeLane?37:19);
   public void Sweep(PlayerStateService state, Vec3 from,float offset){
    if(!Near(from))return;
    Vector3 pos=new Vector3(from.x,from.y-offset,from.z);
@@ -27,3 +28,4 @@ namespace LeftBehind.Runtime {
   }
  }
 }
+

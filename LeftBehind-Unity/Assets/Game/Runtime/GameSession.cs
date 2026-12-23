@@ -72,8 +72,8 @@ namespace LeftBehind.Runtime
             Skills.LearnFromRelic("Welding", "용접", 2);
             Skills.LearnFromRelic("Cooking", "요리", 2);
             Skills.LearnFromRelic("Electrical", "전기", 2);
-            Inventory.Add(Container.Bag, "VegetableSeeds", 3);
-            Inventory.Add(Container.Bag, "RiceSeeds", 3);
+            Inventory.Add(Container.Bag, "VegetableSeeds", mapName == "LB_202_GardenLane" ? 4 : 3);
+            Inventory.Add(Container.Bag, "RiceSeeds", mapName == "LB_202_GardenLane" ? 4 : 3);
             Inventory.Add(Container.Bag, "InstantNoodles", 1);
             Inventory.Add(Container.Bag, "Screwdriver", 1);
             Inventory.Add(Container.Bag, "Gasoline", 1);
@@ -196,7 +196,7 @@ namespace LeftBehind.Runtime
                 WorldMap.IsNearCampfire(Player.Position),
                 WorldMap.IsSheltered(Player.Position),
                 Player.IsMoving,
-                string.Equals(mapName, "LB_Bongdam_Blockout", StringComparison.Ordinal));
+                string.Equals(mapName, "LB_Bongdam_Blockout", StringComparison.Ordinal) || mapName == "LB_202_GardenLane");
 
             bool isRain = Clock.Weather == WorldWeather.Rain;
             bool isCold = Clock.Weather == WorldWeather.Cold;
@@ -833,3 +833,4 @@ namespace LeftBehind.Runtime
         }
     }
 }
+

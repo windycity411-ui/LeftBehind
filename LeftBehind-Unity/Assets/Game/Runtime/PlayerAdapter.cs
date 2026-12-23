@@ -116,7 +116,7 @@ namespace LeftBehind.Runtime
 
                 if (Input.GetKeyDown(KeyCode.E))
                 {
-                    if (session.Interaction.TryInteractNearest("player", session.Player.Position, out var target))
+                    if (session.Interaction.TryInteractNearest("player", session.Player.Position, out var target) && !(target is CropPlotAdapter))
                         session.LastMessage = target.InteractionPrompt;
                 }
             }
@@ -207,4 +207,5 @@ namespace LeftBehind.Runtime
         }
     }
 }
+
 
