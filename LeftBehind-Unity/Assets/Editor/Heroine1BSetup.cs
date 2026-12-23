@@ -50,6 +50,12 @@ public static class Heroine1BSetup
 
         var importer = AssetImporter.GetAtPath(Fbx) as ModelImporter;
         if (importer == null) return "missing " + Fbx;
+        // Drop any stored human description (skeleton/rest pose from an earlier export) so the avatar is rebuilt
+        // from the current FBX.
+        importer.animationType = ModelImporterAnimationType.Generic;
+        importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+        importer.humanDescription = new HumanDescription();
+        importer.SaveAndReimport();
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         importer.importAnimation = false;
@@ -59,6 +65,23 @@ public static class Heroine1BSetup
         foreach (var n in AssetDatabase.LoadAllAssetsAtPath(Fbx).OfType<Material>().Select(m => m.name).Distinct())
             importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), n), mat);
         importer.SaveAndReimport();
+
+        // Unity's auto-mapper picks the floor-level "root" bone as Hips on this rig, which turns the upper body
+        // around in every clip. Copy the survivor's bone mapping (same Quaternius names, Hips = pelvis) instead.
+        string mapNote = "auto map";
+        var survImporter = AssetImporter.GetAtPath(SurvivorAssetSetup.FemaleFbx) as ModelImporter;
+        if (survImporter != null && survImporter.humanDescription.human != null && survImporter.humanDescription.human.Length > 0)
+        {
+            var hd = importer.humanDescription;
+            var names = (hd.skeleton ?? new SkeletonBone[0]).Select(sb => sb.name).ToHashSet();
+            if (names.Count == 0) names = AssetDatabase.LoadAssetAtPath<GameObject>(Fbx).GetComponentsInChildren<Transform>(true).Select(t => t.name).ToHashSet();
+            hd.human = survImporter.humanDescription.human.Where(h => names.Contains(h.boneName)).ToArray();
+            importer.humanDescription = hd;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.SaveAndReimport();
+            var hips = importer.humanDescription.human.FirstOrDefault(h => h.humanName == "Hips").boneName;
+            mapNote = $"survivor map ({hd.human.Length} bones, Hips={hips})";
+        }
 
         var avatar = AssetDatabase.LoadAllAssetsAtPath(Fbx).OfType<Avatar>().FirstOrDefault();
         bool human = avatar != null && avatar.isHuman && avatar.isValid;
@@ -73,7 +96,7 @@ public static class Heroine1BSetup
         }
         else setNote = "model set missing (run Setup Survivor Assets first)";
         AssetDatabase.SaveAssets();
-        return $"avatar {(human ? "human" : "INVALID")}, shader {mat.shader.name}, {setNote}, facing {CheckFacing()}";
+        return $"avatar {(human ? "human" : "INVALID")}, {mapNote}, shader {mat.shader.name}, {setNote}, facing {CheckFacing()}";
     }
 
     // Unity humanoids must face +Z: toes should be in front of the ankles.

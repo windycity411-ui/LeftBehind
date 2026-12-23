@@ -3,8 +3,8 @@ from mathutils import Vector, Matrix
 bpy.ops.wm.open_mainfile(filepath='/home/claude/h1b/h1b_s4.blend')
 body=bpy.data.objects['CH_Heroine1B']
 # rotate mesh to Quaternius frame (face +Y)
-body.rotation_euler=(0,0,math.pi); bpy.context.view_layer.objects.active=body; body.select_set(True)
-bpy.ops.object.transform_apply(rotation=True); body.select_set(False)
+# Rotate the mesh data itself (transform_apply silently did nothing here, leaving the mesh facing the wrong way).
+body.data.transform(Matrix.Rotation(math.pi,4,'Z'))
 XMN,XR,H=-0.463,0.927,1.548; YMX,YR=0.219,0.445
 def J(fx,fy,sx):
     x=XMN+(fx-256)/510*XR; z=(951-fy)/874*H; y=YMX-(sx-368)/244*YR
@@ -20,8 +20,12 @@ P={
 }
 bpy.ops.import_scene.fbx(filepath='/home/claude/cc/src/UBC/Base Characters/Unity/Superhero_Female_FullBody.fbx')
 arm=[o for o in bpy.context.scene.objects if o.type=='ARMATURE'][0]
+sh=None
 for o in list(bpy.context.scene.objects):
-    if o.type=='MESH' and o!=body: bpy.data.objects.remove(o,do_unlink=True)
+    if o.type=='MESH' and o!=body:
+        if o.name.startswith('Superhero_Female') and sh is None: sh=o
+        else: bpy.data.objects.remove(o,do_unlink=True)
+print('sh',sh.name, 'parent', sh.parent.name if sh.parent else None)
 inv=arm.matrix_world.inverted()
 bpy.context.view_layer.objects.active=arm; bpy.ops.object.mode_set(mode='EDIT')
 eb=arm.data.edit_bones
@@ -58,6 +62,20 @@ bpy.ops.object.mode_set(mode='OBJECT')
 # skin
 body.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active=arm
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+# Move the weighted mesh into the original Quaternius body object (keeps its FBX parenting, like build_survivor).
+bpy.context.view_layer.update()
+newdata=body.data.copy()
+newdata.transform(sh.matrix_world.inverted()@body.matrix_world)
+sh.vertex_groups.clear()
+for g in body.vertex_groups: sh.vertex_groups.new(name=g.name)
+old=sh.data; sh.data=newdata; bpy.data.meshes.remove(old)
+if not any(m.type=='ARMATURE' for m in sh.modifiers):
+    md=sh.modifiers.new('Armature','ARMATURE'); md.object=arm
+for m in sh.modifiers:
+    if m.type=='ARMATURE': m.object=arm
+bpy.data.objects.remove(body,do_unlink=True)
+sh.name='CH_Heroine1B'; sh.data.name='CH_Heroine1B'
+body=sh
 vg=[g.name for g in body.vertex_groups]
 empty=[g.name for g in body.vertex_groups if not any(g.index in [x.group for x in v.groups] for v in body.data.vertices[:])]
 print('groups',len(vg))
