@@ -13,6 +13,11 @@ namespace LeftBehind.Runtime
         public PlayerAdapter adapter;
         [Tooltip("Replace a model that is already attached (e.g. the Starter Assets armature).")]
         public bool replaceExistingModel = true;
+        [Tooltip("Use the dedicated protagonist model from the model set when it has one (outfit/colour buttons then do nothing for the player).")]
+        public bool useProtagonistModel = true;
+
+        private GameObject _protagonist;
+        public bool UsingProtagonist => _protagonist != null;
 
         private CharacterAppearanceView _view;
         private int _appliedVersion = -1;
@@ -30,6 +35,7 @@ namespace LeftBehind.Runtime
         private void Update()
         {
             if (session == null || session.Appearance == null) return;
+            if (_protagonist != null) return;
             if (session.Appearance.Version == _appliedVersion) return;
             var look = session.Appearance.Current;
             if (_view == null || AppearanceCatalog.ResolveBody(look.presetId) != _view.Current.bodyId)
@@ -46,13 +52,31 @@ namespace LeftBehind.Runtime
             if (session == null || models == null) return;
             session.EnsureInitialized();
             if (adapter != null && adapter.characterAnimator != null &&
-                (_view == null || adapter.characterAnimator.gameObject != _view.gameObject))
+                (_view == null || adapter.characterAnimator.gameObject != _view.gameObject) &&
+                (_protagonist == null || !adapter.characterAnimator.transform.IsChildOf(_protagonist.transform)))
             {
                 if (!replaceExistingModel) return;
                 Destroy(adapter.characterAnimator.gameObject);
                 adapter.characterAnimator = null;
             }
             if (_view != null) Destroy(_view.gameObject);
+            if (_protagonist != null) Destroy(_protagonist);
+            _view = null; _protagonist = null;
+
+            if (useProtagonistModel && models.protagonistModel != null)
+            {
+                var anim = models.SpawnProtagonist(transform);
+                if (anim != null)
+                {
+                    var root = anim.transform;
+                    while (root.parent != null && root.parent != transform) root = root.parent;
+                    _protagonist = root.gameObject;
+                    foreach (var c in _protagonist.GetComponentsInChildren<Collider>()) Destroy(c);
+                    if (adapter != null) { adapter.characterAnimator = anim; adapter.EnsureVisualFallback(); }
+                    _appliedVersion = session.Appearance.Version;
+                    return;
+                }
+            }
 
             _view = models.Spawn(session.Appearance.Current, transform, Vector3.zero, Quaternion.identity, "CharacterModel");
             if (_view == null) return;

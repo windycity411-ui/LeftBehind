@@ -15,3 +15,4 @@ MonoBehaviour:
   femaleModel: {fileID: 919132149155446097, guid: a257eb2dbc54c094482dc47bd79aed50, type: 3}
   maleModel: {fileID: 919132149155446097, guid: 78ae62a09b93a2245a87ad2a7145a93f, type: 3}
   animator: {fileID: 9100000, guid: 9a9beea34605bda49a1be998714f7dbb, type: 2}
+  protagonistModel: {fileID: 919132149155446097, guid: e77c906b1c1471846bc99690b542f6eb, type: 3}

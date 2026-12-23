@@ -11,6 +11,23 @@ namespace LeftBehind.Runtime
         public GameObject femaleModel;
         public GameObject maleModel;
         public RuntimeAnimatorController animator;
+        [Tooltip("Dedicated protagonist model (1-B heroine). When set, the player uses it instead of a modular survivor.")]
+        public GameObject protagonistModel;
+
+        // Instantiates the protagonist model with the shared animator. Returns null when no protagonist model is set.
+        public Animator SpawnProtagonist(Transform parent, string name = "CharacterModel")
+        {
+            if (protagonistModel == null) return null;
+            var go = Instantiate(protagonistModel, parent);
+            go.name = name;
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            var animatorComp = go.GetComponentInChildren<Animator>();
+            if (animatorComp == null) animatorComp = go.AddComponent<Animator>();
+            if (animator != null) animatorComp.runtimeAnimatorController = animator;
+            animatorComp.applyRootMotion = false;
+            return animatorComp;
+        }
 
         public GameObject ModelFor(string bodyId)
         {
