@@ -72,14 +72,24 @@ public static class SurvivorAssetSetup
     public const string ToonShaderPath = "Assets/Art/Shaders/LB_Toon.shader";
 
     // Character materials use the LeftBehind toon shader (falls back to URP Lit if it is missing or fails to compile).
-    public static Material MakeCharacter(string name, string texPath, float outline = 0.004f)
+    // Materials that already use the toon shader keep their tuned values (e.g. Dex's 202 V4 tuning); only the
+    // texture is re-linked. New or converted materials get the shader defaults plus the given outline width.
+    public static Material MakeCharacter(string name, string texPath, float outline = 0.0022f)
     {
-        var mat = MakeLit(name, texPath);
+        string path = MatDir + "/" + name + ".mat";
         var toon = Shader.Find("LeftBehind/Toon") ?? AssetDatabase.LoadAssetAtPath<Shader>(ToonShaderPath);
+        var tex = texPath != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(texPath) : null;
+        var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (existing != null && toon != null && existing.shader == toon)
+        {
+            existing.SetTexture("_BaseMap", tex);
+            EditorUtility.SetDirty(existing);
+            return existing;
+        }
+        var mat = MakeLit(name, texPath);
         if (toon != null && toon.isSupported)
         {
             mat.shader = toon;
-            var tex = texPath != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(texPath) : null;
             mat.SetTexture("_BaseMap", tex);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_OutlineWidth", outline);

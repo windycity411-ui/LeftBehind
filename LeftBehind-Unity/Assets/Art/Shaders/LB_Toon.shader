@@ -9,13 +9,13 @@ Shader "LeftBehind/Toon"
         [MainColor] _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
         _ShadeColor ("Shade Tint (ShadowSlate)", Color) = (0.62, 0.70, 0.78, 1)
         _ShadeThreshold ("Shade Threshold", Range(-1, 1)) = 0.05
-        _ShadeSoftness ("Shade Softness", Range(0.001, 0.5)) = 0.06
-        _AmbientStrength ("Ambient Strength", Range(0, 1)) = 0.35
+        _ShadeSoftness ("Shade Softness", Range(0.001, 0.5)) = 0.24
+        _AmbientStrength ("Ambient Strength", Range(0, 1)) = 0.57
         _RimColor ("Rim Color", Color) = (1, 0.945, 0.84, 1)
         _RimPower ("Rim Power", Range(0.5, 8)) = 4
-        _RimStrength ("Rim Strength", Range(0, 1)) = 0.18
+        _RimStrength ("Rim Strength", Range(0, 1)) = 0.08
         _OutlineColor ("Outline Color", Color) = (0.17, 0.16, 0.16, 1)
-        _OutlineWidth ("Outline Width (m)", Range(0, 0.02)) = 0.004
+        _OutlineWidth ("Outline Width (m)", Range(0, 0.02)) = 0.0022
     }
 
     SubShader
