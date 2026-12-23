@@ -11,6 +11,13 @@ namespace LeftBehind.Runtime
         public float cameraDistance = 4.2f;
         public float cameraPivotHeight = 1.6f;
         public float defaultPitchDegrees = 14f;
+        [Tooltip("Right-mouse drag orbits the camera around the player without turning the character. The view eases back behind the player once they move.")]
+        public bool rightMouseFreeLook = true;
+        public float freeLookReturnSpeed = 6f;
+
+        private float _freeLookYaw;
+        private float _freeLookPitch;
+        public float FreeLookYaw => _freeLookYaw;
 
         private Transform _camTransform;
         private float _footOffset;
@@ -87,6 +94,7 @@ namespace LeftBehind.Runtime
             bool run = true;
             if (!uiOpen)
             {
+                bool freeLook = rightMouseFreeLook && Input.GetMouseButton(1);
                 bool dragging = Input.GetMouseButton(0) || Input.GetMouseButton(1);
                 // Hide and lock pointer while dragging; show unlocked pointer when released.
                 if (dragging)
@@ -95,7 +103,13 @@ namespace LeftBehind.Runtime
                     Cursor.visible = false;
                     float lookX = Input.GetAxis("Mouse X") * mouseSensitivity;
                     float lookY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
-                    if (Mathf.Abs(lookX) > 0.0001f || Mathf.Abs(lookY) > 0.0001f)
+                    if (freeLook)
+                    {
+                        // Orbit only the camera (e.g. to see the character's face); the character keeps its facing.
+                        _freeLookYaw = Mathf.Repeat(_freeLookYaw + lookX + 180f, 360f) - 180f;
+                        _freeLookPitch = Mathf.Clamp(_freeLookPitch + lookY, -60f, 60f);
+                    }
+                    else if (Mathf.Abs(lookX) > 0.0001f || Mathf.Abs(lookY) > 0.0001f)
                         session.Player.Look(lookX, lookY);
                 }
                 else
@@ -143,8 +157,15 @@ namespace LeftBehind.Runtime
             // Apply vertical pitch to third-person camera orbiting around player shoulder pivot.
             if (_camTransform != null)
             {
-                float pitch = Mathf.Clamp(defaultPitchDegrees + session.Player.PitchDegrees, -45f, 70f);
-                Quaternion orbit = Quaternion.Euler(pitch, 0f, 0f);
+                // Free-look offset eases back behind the player once they start moving (and is kept while standing).
+                if (session.Player.IsMoving && !(rightMouseFreeLook && Input.GetMouseButton(1)))
+                {
+                    float k = 1f - Mathf.Exp(-freeLookReturnSpeed * Time.deltaTime);
+                    _freeLookYaw = Mathf.LerpAngle(_freeLookYaw, 0f, k);
+                    _freeLookPitch = Mathf.Lerp(_freeLookPitch, 0f, k);
+                }
+                float pitch = Mathf.Clamp(defaultPitchDegrees + session.Player.PitchDegrees + _freeLookPitch, -45f, 70f);
+                Quaternion orbit = Quaternion.Euler(pitch, _freeLookYaw, 0f);
                 Vector3 pivot = new Vector3(0f, cameraPivotHeight, 0f);
                 Vector3 offset = orbit * new Vector3(0f, 0f, -cameraDistance);
                 _camTransform.localPosition = pivot + offset;
