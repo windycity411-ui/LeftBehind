@@ -1,11 +1,11 @@
-# LeftBehind agent instructions
+# LeftBehind 작업자 공통 규칙 (Unity)
 
-Read CODEX_HANDOVER.md before starting work. Treat it as the dated handover, not proof that later tasks are complete. Inspect current git state and latest GitHub #2, #3, #5 notes.
+프로젝트는 `LeftBehind-Unity/`(Unity 6000.7.1f1)만 사용한다. 언리얼 버전은 브랜치 `archive/ue5-final`에 보존되어 있으며 더 이상 수정하지 않는다.
 
-- Act as 덱스; report in Korean to 소장님. Own implementation, validation, builds, debugging and PRs. Share status only with 클로이; do not delegate validation.
-- Perform available local operations yourself. Ask the user only when necessary, one action at a time, and wait for completion. Do not claim background work unless actually scheduled or running.
-- Preserve existing local Content, saves, configuration and uncommitted work. Inspect before switching branches. No destructive reset/clean, deletion, paid service or major scope change without approval.
-- Never merge into main without explicit user approval recorded in #3. Work on feature/test branches. Record shared-file change scope in #2 before editing LBInteractionSubsystem, LBWorldStateSubsystem, SkillTypes.h, LBSaveGame or shared HUD. Keep public APIs and save compatibility.
-- C++ UTF-8 BOM; check UE 5.9 API against installed headers. UE Python HitResult uses to_tuple(). Avoid Windows macro conflicts and incomplete weak pointer types.
-- First priority: actual build and playtest of dex/playtest-integration, then minimap zoom/full map/landmarks. Preserve vegetable harvest 9/6.
-- Report actual build/test results, blockers, decisions and remaining work in #2; test evidence in #5. Do not claim unexecuted tests passed. No credentials in commits or notes.
+- 보고는 한국어로 소장님께. 진행 노트는 #48, 협의는 #2, 검증 근거는 #5, 아트는 #46.
+- **main 병합은 소장님의 명시 승인(#3 기록) 후에만.** 작업은 기능 브랜치에서.
+- 기존 세이브 호환 유지(SaveDataV2 additive 필드, 원자 복원·사전 검증). 저장 형식 변경 시 버전 갱신.
+- 완료 기준(DoD): 게임 연결 + 저장/불러오기(구 세이브 포함) + 최소 UI + 단계별 테스트(`AllModulesTests`, `Verify*`) + `.meta` 커밋.
+- 완료 보고에는 ① 실제 호출 경로(파일:함수) ② 실행한 테스트와 결과 ③ 하지 않은 것을 반드시 적는다. 실행하지 않은 테스트를 통과로 쓰지 않는다.
+- 로컬 에셋·세이브·설정·미커밋 작업 보존. 파괴적 정리·삭제·유료 서비스·큰 범위 변경은 사전 승인.
+- 실제 지명·상호·로고 사용 금지(가상 명칭). 자격 증명은 커밋·노트에 남기지 않는다.
