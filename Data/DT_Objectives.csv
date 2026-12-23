@@ -1,9 +1,0 @@
----,Title,Description,Type,TargetId,TargetAmount,NextId,RewardItemId,RewardCount
-O01,밖으로,"집 밖, 정비소 거리까지 나가 보자.",Flag,Zone.Garage,1,O02,,0
-O02,고치는 법,"자전거 고치는 법이 적힌 것을 찾아보자.",SkillStage,BikeRepair,1,O03,,0
-O03,바퀴를 굴려라,"부품과 공구를 모아 자전거를 고치자.",Flag,Repaired.BikeRepair,1,O04,Rice,2
-O04,첫 끼니,"모닥불에서 직접 밥을 지어 보자. (요리법은 엄마 수첩에)",Flag,Cooked.CookedRice,1,O05,,0
-O05,불을 밝혀라,"휘발유를 구해 발전기를 다시 돌리자.",Flag,Repaired.Electrical,1,O06,InstantNoodles,2
-O06,남겨진 목소리,"전기가 들어왔다. 휴대폰 속 영상을 확인하자.",Flag,Letter.MomVideo,1,O07,,0
-O07,혼자가 아니다,"다른 생존자를 찾아보자.",Flag,Talk.Minji,1,O08,,0
-O08,서로 가르치기,"민지에게 밥을 나눠 주고 응급처치를 배우자.",Flag,Taught.Minji,1,,,0
