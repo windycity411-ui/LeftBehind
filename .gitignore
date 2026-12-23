@@ -12,3 +12,7 @@ _to_delete/
 _export/
 # 에셋(용량 큼)은 저장소에 넣지 않음 — 각자 PC에 Fab에서 받음
 Content/
+
+# 외부 무료 팩 원본(용량 큼) — 각 PC에서 Incoming zip으로 채움
+LeftBehind-Unity/Assets/ThirdParty/
+LeftBehind-Unity/Assets/ThirdParty.meta

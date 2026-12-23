@@ -20,8 +20,17 @@ namespace LeftBehind.Runtime
         private static readonly int AnimJump = Animator.StringToHash("Jump");
         private static readonly int AnimFreeFall = Animator.StringToHash("FreeFall");
 
+        private HomeMotion202 homeMotion;
+        public void MoveWithCollision(float forward,float right,float dt,bool run)
+        {
+            var from=session.Player.Position;
+            session.Player.MoveLocal(forward,right,dt,run);
+            if(homeMotion)homeMotion.Sweep(session.Player,from,_footOffset);
+        }
+
         private void Start()
         {
+            homeMotion=GetComponent<HomeMotion202>();
             EnsureVisualFallback();
             var cam = GetComponentInChildren<Camera>();
             if (cam != null)
@@ -100,14 +109,14 @@ namespace LeftBehind.Runtime
                 // Default to run; hold Shift to walk.
                 bool walk = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
                 run = !walk;
-                session.Player.MoveLocal(forward, right, Time.deltaTime, run);
+                MoveWithCollision(forward,right,Time.deltaTime,run);
 
                 if (Input.GetKeyDown(KeyCode.Space))
                     session.Player.TryJump();
 
                 if (Input.GetKeyDown(KeyCode.E))
                 {
-                    if (session.Interaction.TryInteractNearest("player", session.Player.Position, out var target))
+                    if (session.Interaction.TryInteractNearest("player", session.Player.Position, out var target) && !(target is CropPlotAdapter))
                         session.LastMessage = target.InteractionPrompt;
                 }
             }
@@ -173,6 +182,7 @@ namespace LeftBehind.Runtime
                 if (h.collider == null || h.collider.transform == transform || h.collider.transform.IsChildOf(transform))
                     continue;
                 string hitName = h.collider.gameObject.name;
+                if(homeMotion && homeMotion.Near(pos) && (h.collider.TryGetComponent<HomeSolid202>(out _) || h.collider.GetComponentInParent<InteractableAdapterBase>() != null)) continue;
                 // Never snap onto walls, door panels, parapets, roofs, or stair dividers.
                 if (hitName.StartsWith("Wall_") || hitName.StartsWith("Parapet_") ||
                     hitName.StartsWith("StairDivider_") || hitName.StartsWith("RoomDoor_") ||
@@ -197,3 +207,5 @@ namespace LeftBehind.Runtime
         }
     }
 }
+
+

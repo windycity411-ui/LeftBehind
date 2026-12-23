@@ -56,6 +56,7 @@ namespace LeftBehind.Save
         public QuestStateEntry[] quests = Array.Empty<QuestStateEntry>();
         public string[] unlockedLore = Array.Empty<string>();
         public CharacterAppearanceState appearance = CharacterAppearanceState.Default;
+        public NpcAppearanceEntry[] npcAppearances = Array.Empty<NpcAppearanceEntry>();
         public ChronicleEntry[] chronicle = Array.Empty<ChronicleEntry>();
         public HallOfFameRecord[] hallOfFame = Array.Empty<HallOfFameRecord>();
         public bool isRetired;

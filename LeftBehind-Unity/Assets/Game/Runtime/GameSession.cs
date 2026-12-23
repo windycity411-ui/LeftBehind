@@ -37,6 +37,7 @@ namespace LeftBehind.Runtime
         public CrisisEventService Crises { get; private set; }
         public QuestStoryService Quests { get; private set; }
         public AppearanceService Appearance { get; private set; }
+        public NpcAppearanceService NpcAppearances { get; private set; }
         public LegacyChronicleService Chronicle { get; private set; }
         public PlayerStateService Player { get; private set; }
         public InteractionService Interaction { get; private set; }
@@ -71,8 +72,8 @@ namespace LeftBehind.Runtime
             Skills.LearnFromRelic("Welding", "용접", 2);
             Skills.LearnFromRelic("Cooking", "요리", 2);
             Skills.LearnFromRelic("Electrical", "전기", 2);
-            Inventory.Add(Container.Bag, "VegetableSeeds", 3);
-            Inventory.Add(Container.Bag, "RiceSeeds", 3);
+            Inventory.Add(Container.Bag, "VegetableSeeds", mapName == "LB_202_GardenLane" ? 4 : 3);
+            Inventory.Add(Container.Bag, "RiceSeeds", mapName == "LB_202_GardenLane" ? 4 : 3);
             Inventory.Add(Container.Bag, "InstantNoodles", 1);
             Inventory.Add(Container.Bag, "Screwdriver", 1);
             Inventory.Add(Container.Bag, "Gasoline", 1);
@@ -132,6 +133,7 @@ namespace LeftBehind.Runtime
             Crises = new CrisisEventService();
             Quests = new QuestStoryService();
             Appearance = new AppearanceService();
+            NpcAppearances = new NpcAppearanceService();
             Chronicle = new LegacyChronicleService();
             Player = new PlayerStateService();
             Interaction = new InteractionService();
@@ -194,7 +196,7 @@ namespace LeftBehind.Runtime
                 WorldMap.IsNearCampfire(Player.Position),
                 WorldMap.IsSheltered(Player.Position),
                 Player.IsMoving,
-                string.Equals(mapName, "LB_Bongdam_Blockout", StringComparison.Ordinal));
+                string.Equals(mapName, "LB_Bongdam_Blockout", StringComparison.Ordinal) || mapName == "LB_202_GardenLane");
 
             bool isRain = Clock.Weather == WorldWeather.Rain;
             bool isCold = Clock.Weather == WorldWeather.Cold;
@@ -417,6 +419,7 @@ namespace LeftBehind.Runtime
                 quests = Quests.CaptureQuests(),
                 unlockedLore = Quests.CaptureLore(),
                 appearance = Appearance.Capture(),
+                npcAppearances = NpcAppearances.Capture(),
                 chronicle = Chronicle.CaptureChronicle(),
                 hallOfFame = Chronicle.CaptureHallOfFame(),
                 isRetired = Chronicle.IsRetired,
@@ -512,6 +515,11 @@ namespace LeftBehind.Runtime
             if (data.quests != null && !QuestStoryService.IsValidSnapshot(data.quests, data.unlockedLore ?? Array.Empty<string>()))
             {
                 error = "Invalid or duplicate quest snapshot.";
+                return false;
+            }
+            if (!NpcAppearanceService.IsValidSnapshot(data.npcAppearances))
+            {
+                error = "Invalid or duplicate NPC appearance snapshot.";
                 return false;
             }
             if (!LegacyChronicleService.IsValidSnapshot(
@@ -659,6 +667,11 @@ namespace LeftBehind.Runtime
                 ? data.appearance
                 : CharacterAppearanceState.Default;
             Appearance.TryRestore(appState);
+            if (!NpcAppearances.TryRestore(data.npcAppearances ?? Array.Empty<NpcAppearanceEntry>()))
+            {
+                LastLoadError = "NPC appearance restore rejected.";
+                return false;
+            }
             if (!Chronicle.TryRestore(
                 data.chronicle ?? Array.Empty<ChronicleEntry>(),
                 data.hallOfFame ?? Array.Empty<HallOfFameRecord>(),
@@ -820,3 +833,4 @@ namespace LeftBehind.Runtime
         }
     }
 }
+

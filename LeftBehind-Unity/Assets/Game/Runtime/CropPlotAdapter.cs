@@ -6,6 +6,8 @@ namespace LeftBehind.Runtime
 {
     public sealed class CropPlotAdapter : InteractableAdapterBase
     {
+        public GardenBed202 bed;
+        public override bool CanInteract(string actorId) => base.CanInteract(actorId) && (!bed || bed.InReach());
         public CropPlotService Plot { get; private set; }
 
         protected override void Start()
@@ -26,7 +28,9 @@ namespace LeftBehind.Runtime
             base.OnDestroy();
         }
 
-        public override string InteractionPrompt
+        public override string InteractionPrompt => (bed ? bed.Label + " · " : "") + ActionText;
+
+        private string ActionText
         {
             get
             {
@@ -35,18 +39,33 @@ namespace LeftBehind.Runtime
                 if (Plot.State.growth >= 1f)
                     return Plot.State.isRice ? "E 밭벼 수확" : "E 채소 수확";
                 int pct = Mathf.FloorToInt(Plot.State.growth * 100f);
-                return $"성장 {pct}%";
+                return (Plot.State.isRice ? "밭벼 " : "채소 ") + $"성장 {pct}%";
             }
         }
 
-        public override bool TryInteract(string actorId)
+        public override bool TryInteract(string actorId) => Use(actorId, Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+
+        public bool Use(string actorId, bool riceRequested)
+        {
+            if(!CanInteract(actorId) || Plot == null) return false;
+            bool success = Perform(riceRequested);
+            if (bed)
+            {
+                bed.Sync();
+                var hud = session.GetComponent<BasicHudOverlay>();
+                if(hud) hud.ShowOverheadFeedback(bed.Label + " · " + session.LastMessage,success);
+            }
+            return success;
+        }
+
+        private bool Perform(bool isRice)
         {
             if (Plot == null)
                 return false;
 
             if (!Plot.State.planted)
             {
-                bool isRice = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                
                 bool ok = Plot.Plant(session.Inventory, session.Skills, isRice);
                 session.LastMessage = ok ? (isRice ? "밭벼를 심었습니다." : "채소를 심었습니다.") : "씨앗 또는 농사 지식이 부족합니다.";
                 return ok;
@@ -63,3 +82,4 @@ namespace LeftBehind.Runtime
         }
     }
 }
+

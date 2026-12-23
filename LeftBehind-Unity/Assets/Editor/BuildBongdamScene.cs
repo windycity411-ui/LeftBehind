@@ -61,6 +61,13 @@ public static class BuildBongdamScene
 
     private static void BuildInternal(bool includeStarterCharacter)
     {
+        // The committed LB_Bongdam_Blockout scene has hand edits (202 V4). Regenerating overwrites them, so ask first.
+        if (File.Exists(ScenePath) && !Application.isBatchMode &&
+            !EditorUtility.DisplayDialog("봉담 씬 재생성",
+                "이미 있는 LB_Bongdam_Blockout 씬을 새로 만듭니다. 씬에 손으로 고친 내용(202동 V4 등)은 모두 사라집니다. 계속할까요?",
+                "재생성", "취소"))
+            return;
+
         if (!File.Exists(DataPath))
             throw new FileNotFoundException("Bongdam OSM blockout JSON missing: " + DataPath);
 
@@ -244,6 +251,16 @@ public static class BuildBongdamScene
 
         bool attachedStarter = includeStarterCharacter && StarterCharacterUtility.AttachIfAvailable(playerGo, preservePosition: true);
 
+        // Survivor model for the player (replaces the capsule / Starter armature at runtime) if the assets are set up.
+        var playerModels = AssetDatabase.LoadAssetAtPath<SurvivorModelSet>(SurvivorAssetSetup.ModelSetPath);
+        if (playerModels != null)
+        {
+            var binder = playerGo.AddComponent<PlayerAppearanceBinder>();
+            binder.session = session;
+            binder.models = playerModels;
+            binder.adapter = playerAdapter;
+        }
+
         // 202동 2층 base props + initial quest item "엄마의 일기장"
         Vector3 f2Base = home202Center + new Vector3(0f, floor2Y, 0f);
         var diary = CreateProp<QuestItemAdapter>(session, "MomsDiary", f2Base + new Vector3(-2.6f, 0.35f, 2.2f), new Vector3(0.45f, 0.12f, 0.35f), new Color(0.92f, 0.80f, 0.38f));
@@ -259,9 +276,22 @@ public static class BuildBongdamScene
         CreatePickup(session, "Pickup_ScrapWood", "ScrapWood", 6, yardBase + new Vector3(2.2f, 0.3f, 0f), new Color(0.55f, 0.35f, 0.2f));
         CreatePickup(session, "Pickup_Rice", "Rice", 4, yardBase + new Vector3(-2.0f, 0.3f, 0f), new Color(0.9f, 0.9f, 0.75f));
         CreateProp<CropPlotAdapter>(session, "CropPlot_01", yardBase + new Vector3(0f, 0.15f, -2.0f), new Vector3(1.5f, 0.3f, 1.5f), new Color(0.35f, 0.22f, 0.1f));
+        // Survivor NPC models (Minji etc.) next to the front-yard crop plot, if the survivor assets are set up.
+        var npcModels = AssetDatabase.LoadAssetAtPath<SurvivorModelSet>(SurvivorAssetSetup.ModelSetPath);
+        if (npcModels != null)
+        {
+            var npcRoot = new GameObject("NpcVisuals");
+            npcRoot.transform.position = yardBase + new Vector3(-1.8f, 0f, -2.0f);
+            var spawner = npcRoot.AddComponent<NpcVisualSpawner>();
+            spawner.session = session;
+            spawner.models = npcModels;
+        }
         CreateProp<GeneratorAdapter>(session, "Generator_Main", yardBase + new Vector3(4.0f, 0.45f, 1.0f), new Vector3(1.0f, 0.9f, 0.7f), new Color(0.25f, 0.5f, 0.3f));
         var sw = CreateProp<PowerSwitchAdapter>(session, "PowerSwitch_Lobby", f2Base + new Vector3(2.8f, 1.0f, -2.8f), new Vector3(0.5f, 0.8f, 0.3f), new Color(0.85f, 0.75f, 0.2f));
         sw.regionId = "lobby";
+        // 202 V4 dressing (Dex): landscape, architecture and interior meshes.
+        Bongdam202.Dress();
+        Real202.Dress();
 
         string dir = Path.GetDirectoryName(ScenePath);
         if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -522,3 +552,5 @@ public static class BuildBongdamScene
         return comp;
     }
 }
+
+

@@ -1,0 +1,16 @@
+LEFT BEHIND   /   봉담 202동 V4
+Unity 6000.7.1f1 · URP 17.7.0 · Windows
+짧은 경로에 압축을 풀고 Unity Hub에서 Assets, Packages, ProjectSettings가 있는 폴더를 추가하세요.
+Assets/Scenes/LB_Bongdam_Blockout.unity를 열고 Play를 누르면 2층에서 시작합니다.
+다른 버전과 저장 경로가 같을 수 있으므로 기존 세이브 슬롯을 확인하세요.
+
+Assets/Editor/Detail202.cs에서 생성한 나무, 관목, 화단, 건축 디테일 및 가구 메시를 Assets/Art/Block202V4에 저장했습니다.
+LeftBehind > Build Bongdam OSM Blockout Scene 메뉴는 씬과 생성 메시 및 텍스처를 덮어씁니다.
+수동 편집본은 별도 이름으로 보관하세요. 재생성 후 씬을 다시 열면 갱신된 메시와 팔레트를 확인할 수 있습니다.
+세부 장식은 시각용입니다. 주요 가구와 나무는 단순화한 기존 충돌체를 사용합니다. 주변 건물은 블록아웃입니다.
+실내 간접광은 보조광으로 근사하고 반사는 고정 큐브맵을 사용합니다. 캐릭터 모션은 Quaternius CC0이며 라이선스는 Assets/ThirdParty에 있습니다.
+
+Tests202-V4.txt에 이동과 충돌 검사 결과가 있습니다. Unity 검색 인덱스 시작 예외가 기록됐지만 플레이 모드 검증은 완료됐습니다.
+TestSources/QA202.cs.txt는 재검사용 소스입니다. 별도 테스트 복사본에서 Assets/Editor/QA202.cs로 복사한 후 다음 명령을 사용합니다.
+Unity.exe -batchmode -projectPath PROJECT -executeMethod QA202.Run -logFile LOG
+PROJECT와 LOG는 각각 프로젝트 및 로그의 절대 경로로 지정하세요. 실행 후 에디터가 종료됩니다.
