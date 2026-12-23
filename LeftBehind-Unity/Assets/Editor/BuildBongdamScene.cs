@@ -364,8 +364,8 @@ public static class BuildBongdamScene
             {
                 MakeBox(floorGo.transform, "Wall_South_Left", new Vector3(-2.4f, wallMidY, -halfRoom),
                     new Vector3(3.2f, wallH, wallThick), wallMat);
-                MakeBox(floorGo.transform, "Wall_South_Right", new Vector3(4.5f, wallMidY, -halfRoom),
-                    new Vector3(7.0f, wallH, wallThick), wallMat);
+                MakeBox(floorGo.transform, "Wall_South_Right", new Vector3(4.05f, wallMidY, -halfRoom),
+                    new Vector3(7.9f, wallH, wallThick), wallMat);
             }
             else
             {
@@ -377,18 +377,19 @@ public static class BuildBongdamScene
             // Partition wall between Room and Stairwell (x=+4.0), with framed doorway & interactive door
             MakeBox(floorGo.transform, "Wall_RoomDivider_North", new Vector3(halfRoom, wallMidY, 1.4f),
                 new Vector3(wallThick, wallH, 5.2f), wallMat);
-            MakeBox(floorGo.transform, "Wall_RoomDivider_SouthCap", new Vector3(halfRoom, wallMidY, -3.55f),
-                new Vector3(wallThick, wallH, 0.9f), wallMat);
+            // Door width halved after the 2026-12-23 play test (1.9 m -> 0.95 m); the cap wall fills the rest.
+            MakeBox(floorGo.transform, "Wall_RoomDivider_SouthCap", new Vector3(halfRoom, wallMidY, -3.075f),
+                new Vector3(wallThick, wallH, 1.85f), wallMat);
             CreateInteractiveDoor(floorGo.transform, session, $"RoomDoor_{f + 1}F", $"{f + 1}층 방문",
-                new Vector3(halfRoom, topY, -1.2f), new Vector3(0.14f, 2.2f, 1.9f),
-                new Vector3(0f, 1.1f, -0.95f), -90f, doorMat);
+                new Vector3(halfRoom, topY, -1.2f), new Vector3(0.14f, 2.2f, 0.95f),
+                new Vector3(0f, 1.1f, -0.475f), -90f, doorMat);
 
             // Front entrance door on 1F south wall
             if (f == 0)
             {
                 CreateInteractiveDoor(floorGo.transform, session, "FrontDoor_1F", "1층 현관문",
-                    new Vector3(-0.8f, topY, -halfRoom), new Vector3(1.8f, 2.2f, 0.14f),
-                    new Vector3(0.9f, 1.1f, 0f), 90f, doorMat);
+                    new Vector3(-0.8f, topY, -halfRoom), new Vector3(0.9f, 2.2f, 0.14f),
+                    new Vector3(0.45f, 1.1f, 0f), 90f, doorMat);
             }
 
             // Two-way U-turn switchback staircase connecting floor f <-> f+1 with gentle ~24.6 deg slope:

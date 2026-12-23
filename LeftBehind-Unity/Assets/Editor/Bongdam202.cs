@@ -90,11 +90,11 @@ public static class Bongdam202 {
  for(int j=-1;j<=1;j+=2){B("Pillar",.1f+j*1.7f,1.23f,-5.65f,.19f,2.47f,.19f,green);B("Foot",.1f+j*1.7f,.24f,-5.65f,.34f,.48f,.34f,"89887B");}
  B("Doormat",.1f,.055f,-4.72f,1.87f,.05f,1.02f,iron);
  group=root.Find("Floor_1F/FrontDoor_1F");
- for(int j=0;j<2;j++){
- B("Door inset",.47f+j*.86f,1.44f,-.082f,.75f,1.18f,.035f,iron);
- B("Door glass",.47f+j*.86f,1.44f,-.11f,.67f,1.1f,.03f,blue);}
- B("Pull",1.62f,1.09f,-.18f,.06f,.58f,.08f,gold);
- B("Kick plate",.9f,.19f,-.09f,1.7f,.28f,.04f,iron);
+ // single leaf after the 2026-12-23 door-width halving (0.9 m door)
+ B("Door inset",.47f,1.44f,-.082f,.75f,1.18f,.035f,iron);
+ B("Door glass",.47f,1.44f,-.11f,.67f,1.1f,.03f,blue);
+ B("Pull",.72f,1.09f,-.18f,.06f,.58f,.08f,gold);
+ B("Kick plate",.45f,.19f,-.09f,.85f,.28f,.04f,iron);
  G("Mailbox");
  for(int j=0;j<6;j++){float x=2.2f+j%3*.47f,y=.62f+j/3*.34f;B("Post box",x,y,-4.46f,.45f,.32f,.17f,green);B("Slot",x,y+.07f,-4.56f,.31f,.035f,.02f,dark);}
  Yard();Room();
