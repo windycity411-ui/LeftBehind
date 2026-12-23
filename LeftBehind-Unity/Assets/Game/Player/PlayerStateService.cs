@@ -19,8 +19,8 @@ namespace LeftBehind.Player
 
     public sealed class PlayerStateService
     {
-        public float WalkSpeed { get; set; } = 4.5f;
-        public float SprintMultiplier { get; set; } = 1.5f;
+        public float WalkSpeed { get; set; } = 2.5f;   // Shift walk (was 4.5)
+        public float SprintMultiplier { get; set; } = 2.0f; // default run = 5.0 m/s (was 6.75); the early-quest bicycle covers distance
         public float MinPitch { get; set; } = -60f;
         public float MaxPitch { get; set; } = 60f;
         public float Gravity { get; set; } = -18.0f;
