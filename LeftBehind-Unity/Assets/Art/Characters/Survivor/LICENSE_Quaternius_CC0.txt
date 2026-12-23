@@ -1,0 +1,9 @@
+Base bodies, eyes and hairstyles: "Universal Base Characters" (Standard/free version) by Quaternius
+https://quaternius.com/packs/universalbasecharacters.html
+License: CC0 1.0 Universal (Public Domain Dedication) https://creativecommons.org/publicdomain/zero/1.0/
+
+Animations (local only, Assets/ThirdParty, not in git): "Universal Animation Library" by Quaternius, CC0 1.0.
+
+Outfit meshes (Top_*, Bottom_*, Shoes_*) were generated from the base bodies with
+Tools/Blender/build_survivor.py for LeftBehind (project's own work). Textures T_LB_*_Gray are
+grayscale versions of the Quaternius textures so they can be tinted at runtime.

@@ -259,6 +259,16 @@ public static class BuildBongdamScene
         CreatePickup(session, "Pickup_ScrapWood", "ScrapWood", 6, yardBase + new Vector3(2.2f, 0.3f, 0f), new Color(0.55f, 0.35f, 0.2f));
         CreatePickup(session, "Pickup_Rice", "Rice", 4, yardBase + new Vector3(-2.0f, 0.3f, 0f), new Color(0.9f, 0.9f, 0.75f));
         CreateProp<CropPlotAdapter>(session, "CropPlot_01", yardBase + new Vector3(0f, 0.15f, -2.0f), new Vector3(1.5f, 0.3f, 1.5f), new Color(0.35f, 0.22f, 0.1f));
+        // Survivor NPC models (Minji etc.) next to the front-yard crop plot, if the survivor assets are set up.
+        var npcModels = AssetDatabase.LoadAssetAtPath<SurvivorModelSet>(SurvivorAssetSetup.ModelSetPath);
+        if (npcModels != null)
+        {
+            var npcRoot = new GameObject("NpcVisuals");
+            npcRoot.transform.position = yardBase + new Vector3(-1.8f, 0f, -2.0f);
+            var spawner = npcRoot.AddComponent<NpcVisualSpawner>();
+            spawner.session = session;
+            spawner.models = npcModels;
+        }
         CreateProp<GeneratorAdapter>(session, "Generator_Main", yardBase + new Vector3(4.0f, 0.45f, 1.0f), new Vector3(1.0f, 0.9f, 0.7f), new Color(0.25f, 0.5f, 0.3f));
         var sw = CreateProp<PowerSwitchAdapter>(session, "PowerSwitch_Lobby", f2Base + new Vector3(2.8f, 1.0f, -2.8f), new Vector3(0.5f, 0.8f, 0.3f), new Color(0.85f, 0.75f, 0.2f));
         sw.regionId = "lobby";

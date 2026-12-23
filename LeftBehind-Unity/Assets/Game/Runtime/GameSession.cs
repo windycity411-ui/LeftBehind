@@ -37,6 +37,7 @@ namespace LeftBehind.Runtime
         public CrisisEventService Crises { get; private set; }
         public QuestStoryService Quests { get; private set; }
         public AppearanceService Appearance { get; private set; }
+        public NpcAppearanceService NpcAppearances { get; private set; }
         public LegacyChronicleService Chronicle { get; private set; }
         public PlayerStateService Player { get; private set; }
         public InteractionService Interaction { get; private set; }
@@ -132,6 +133,7 @@ namespace LeftBehind.Runtime
             Crises = new CrisisEventService();
             Quests = new QuestStoryService();
             Appearance = new AppearanceService();
+            NpcAppearances = new NpcAppearanceService();
             Chronicle = new LegacyChronicleService();
             Player = new PlayerStateService();
             Interaction = new InteractionService();
@@ -417,6 +419,7 @@ namespace LeftBehind.Runtime
                 quests = Quests.CaptureQuests(),
                 unlockedLore = Quests.CaptureLore(),
                 appearance = Appearance.Capture(),
+                npcAppearances = NpcAppearances.Capture(),
                 chronicle = Chronicle.CaptureChronicle(),
                 hallOfFame = Chronicle.CaptureHallOfFame(),
                 isRetired = Chronicle.IsRetired,
@@ -512,6 +515,11 @@ namespace LeftBehind.Runtime
             if (data.quests != null && !QuestStoryService.IsValidSnapshot(data.quests, data.unlockedLore ?? Array.Empty<string>()))
             {
                 error = "Invalid or duplicate quest snapshot.";
+                return false;
+            }
+            if (!NpcAppearanceService.IsValidSnapshot(data.npcAppearances))
+            {
+                error = "Invalid or duplicate NPC appearance snapshot.";
                 return false;
             }
             if (!LegacyChronicleService.IsValidSnapshot(
@@ -659,6 +667,11 @@ namespace LeftBehind.Runtime
                 ? data.appearance
                 : CharacterAppearanceState.Default;
             Appearance.TryRestore(appState);
+            if (!NpcAppearances.TryRestore(data.npcAppearances ?? Array.Empty<NpcAppearanceEntry>()))
+            {
+                LastLoadError = "NPC appearance restore rejected.";
+                return false;
+            }
             if (!Chronicle.TryRestore(
                 data.chronicle ?? Array.Empty<ChronicleEntry>(),
                 data.hallOfFame ?? Array.Empty<HallOfFameRecord>(),

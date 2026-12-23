@@ -530,6 +530,12 @@ namespace LeftBehind.Runtime
                 session.LastMessage = session.GiftNpc("npc_minji", "InstantNoodles") ? "라면 선물 (+12)" : "라면이 부족합니다.";
             if (GUI.Button(new Rect(314, y, 140, 24), "밥 선물 (+20)"))
                 session.LastMessage = session.GiftNpc("npc_minji", "CookedRice") ? "밥 선물 (+20)" : "밥이 부족합니다.";
+            y += 28;
+            if (minji.npcId != null && GUI.Button(new Rect(22, y, 140, 24), "민지 옷 바꾸기"))
+            {
+                var look = session.NpcAppearances.CycleOutfit("npc_minji", minji.role);
+                session.LastMessage = $"민지 외형 변경: {look.outfitId}";
+            }
 
             y += 32;
             // P12: Barter Economy

@@ -43,3 +43,4 @@ Check(!ItemRules.Valid(state) && !ItemRules.Valid(null), "missing data");
 Console.WriteLine("PASS U0: 19 stack limits, capacities, invalid rows, DTO JSON round trip");
 U1InventoryTests.Run();
 AllModulesTests.Run();
+AppearanceTests.Run();

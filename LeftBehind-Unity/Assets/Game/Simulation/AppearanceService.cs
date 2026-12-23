@@ -2,6 +2,10 @@ using System;
 
 namespace LeftBehind.Simulation
 {
+    // presetId = base body ("female" / "male"); legacy ids such as "default" are resolved by AppearanceCatalog.
+    // outfitId = outfit preset (top + bottom + shoes), see AppearanceCatalog.Outfits.
+    // accentColorHex = top colour. bottomColorHex / hairColorHex were added later (additive save fields):
+    // older saves carry null/empty there and fall back to catalog defaults instead of failing validation.
     [Serializable]
     public struct CharacterAppearanceState
     {
@@ -10,15 +14,25 @@ namespace LeftBehind.Simulation
         public string outfitId;
         public string skinToneHex;
         public string accentColorHex;
+        public string bottomColorHex;
+        public string hairColorHex;
 
         public CharacterAppearanceState(string presetId, string hairStyleId, string outfitId,
             string skinToneHex, string accentColorHex)
+            : this(presetId, hairStyleId, outfitId, skinToneHex, accentColorHex, null, null)
+        {
+        }
+
+        public CharacterAppearanceState(string presetId, string hairStyleId, string outfitId,
+            string skinToneHex, string accentColorHex, string bottomColorHex, string hairColorHex)
         {
             this.presetId = presetId;
             this.hairStyleId = hairStyleId;
             this.outfitId = outfitId;
             this.skinToneHex = skinToneHex;
             this.accentColorHex = accentColorHex;
+            this.bottomColorHex = bottomColorHex;
+            this.hairColorHex = hairColorHex;
         }
 
         public static CharacterAppearanceState Default =>
@@ -36,16 +50,25 @@ namespace LeftBehind.Simulation
             return true;
         }
 
+        // Ids stay free-form (unknown ids are mapped to fallbacks when rendering), colours must be #RRGGBB.
+        // The two later colour fields are optional so saves written before they existed stay valid.
         public static bool IsValid(CharacterAppearanceState state)
         {
             return !string.IsNullOrWhiteSpace(state.presetId) &&
                    !string.IsNullOrWhiteSpace(state.hairStyleId) &&
                    !string.IsNullOrWhiteSpace(state.outfitId) &&
                    IsHexColor(state.skinToneHex) &&
-                   IsHexColor(state.accentColorHex);
+                   IsHexColor(state.accentColorHex) &&
+                   IsOptionalHexColor(state.bottomColorHex) &&
+                   IsOptionalHexColor(state.hairColorHex);
         }
 
-        private static bool IsHexColor(string hex)
+        public static bool IsOptionalHexColor(string hex)
+        {
+            return string.IsNullOrEmpty(hex) || IsHexColor(hex);
+        }
+
+        public static bool IsHexColor(string hex)
         {
             if (string.IsNullOrEmpty(hex) || hex.Length != 7 || hex[0] != '#')
                 return false;
