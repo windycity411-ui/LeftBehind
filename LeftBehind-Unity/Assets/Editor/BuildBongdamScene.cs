@@ -244,6 +244,16 @@ public static class BuildBongdamScene
 
         bool attachedStarter = includeStarterCharacter && StarterCharacterUtility.AttachIfAvailable(playerGo, preservePosition: true);
 
+        // Survivor model for the player (replaces the capsule / Starter armature at runtime) if the assets are set up.
+        var playerModels = AssetDatabase.LoadAssetAtPath<SurvivorModelSet>(SurvivorAssetSetup.ModelSetPath);
+        if (playerModels != null)
+        {
+            var binder = playerGo.AddComponent<PlayerAppearanceBinder>();
+            binder.session = session;
+            binder.models = playerModels;
+            binder.adapter = playerAdapter;
+        }
+
         // 202동 2층 base props + initial quest item "엄마의 일기장"
         Vector3 f2Base = home202Center + new Vector3(0f, floor2Y, 0f);
         var diary = CreateProp<QuestItemAdapter>(session, "MomsDiary", f2Base + new Vector3(-2.6f, 0.35f, 2.2f), new Vector3(0.45f, 0.12f, 0.35f), new Color(0.92f, 0.80f, 0.38f));

@@ -64,11 +64,7 @@ namespace LeftBehind.Simulation
         // Next outfit preset and next top colour, kept as an override (used by the HUD button).
         public CharacterAppearanceState CycleOutfit(string npcId, NpcRole role)
         {
-            var cur = Get(npcId, role);
-            int o = Array.IndexOf(AppearanceCatalog.OutfitIds, cur.outfitId);
-            int c = Array.IndexOf(AppearanceCatalog.TopColors, cur.accentColorHex);
-            cur.outfitId = AppearanceCatalog.OutfitIds[(o + 1 + AppearanceCatalog.OutfitIds.Length) % AppearanceCatalog.OutfitIds.Length];
-            cur.accentColorHex = AppearanceCatalog.TopColors[(c + 1 + AppearanceCatalog.TopColors.Length) % AppearanceCatalog.TopColors.Length];
+            var cur = AppearanceCatalog.NextTopColor(AppearanceCatalog.NextOutfit(Get(npcId, role)));
             SetOverride(npcId, cur);
             return cur;
         }

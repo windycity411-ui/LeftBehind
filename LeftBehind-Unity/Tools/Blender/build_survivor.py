@@ -182,6 +182,10 @@ def build(key):
         hmesh.name = h; hmesh.data.name = h
         bpy.data.objects.remove(harm, do_unlink=True)
         log('hair', h, 'delta', tuple(round(x, 4) for x in delta))
+    # Quaternius' Unity FBX imports with the armature turned 180 deg about Z, which makes the model face -Z in Unity.
+    # Turn it back (children follow) so the survivor faces +Z like every Unity humanoid.
+    arm.rotation_euler = (arm.rotation_euler.x, arm.rotation_euler.y, arm.rotation_euler.z + math.pi)
+    bpy.context.view_layer.update()
     # Export everything on this armature.
     for o in bpy.context.scene.objects: o.select_set(o.type in ('ARMATURE', 'MESH'))
     out = f'{OUT}/LB_Survivor_{key}.fbx'

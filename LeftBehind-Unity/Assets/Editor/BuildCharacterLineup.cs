@@ -44,9 +44,9 @@ public static class BuildCharacterLineup
 
         var cam = new GameObject("Main Camera").AddComponent<Camera>();
         cam.tag = "MainCamera";
-        cam.transform.position = new Vector3(4.4f, 2.6f, -8.5f);
-        cam.transform.rotation = Quaternion.Euler(12f, 0f, 0f);
-        cam.fieldOfView = 45f;
+        cam.transform.position = new Vector3(4.4f, 1.9f, -5.6f);
+        cam.transform.rotation = Quaternion.Euler(8f, 0f, 0f);
+        cam.fieldOfView = 50f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color32(0xBF, 0xD6, 0xE2, 255);
 
@@ -95,6 +95,21 @@ public static class BuildCharacterLineup
                 if (!names.Contains(part)) fails.Add($"{body}: mesh {part} missing");
             var anim = model.GetComponent<Animator>();
             if (anim == null || anim.avatar == null || !anim.avatar.isHuman) fails.Add($"{body}: humanoid avatar missing");
+            else
+            {
+                // Unity humanoids must face +Z: toes in front of the ankle, in the model's own space.
+                var probe = Object.Instantiate(model);
+                var pa = probe.GetComponent<Animator>();
+                var foot = pa.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var toes = pa.GetBoneTransform(HumanBodyBones.LeftToes);
+                if (foot != null && toes != null)
+                {
+                    float dz = probe.transform.InverseTransformPoint(toes.position).z - probe.transform.InverseTransformPoint(foot.position).z;
+                    Debug.Log($"{body}: toe-ankle dz={dz:F3} (positive = faces +Z)");
+                    if (dz <= 0f) fails.Add($"{body}: model faces -Z");
+                }
+                Object.DestroyImmediate(probe);
+            }
         }
 
         var tmp = new GameObject("VerifyAppearanceRoot");

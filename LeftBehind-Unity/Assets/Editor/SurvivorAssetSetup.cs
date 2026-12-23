@@ -30,12 +30,12 @@ public static class SurvivorAssetSetup
     public static string Setup()
     {
         EnsureDir(MatDir);
-        var skinF = MakeLit("M_LB_Skin_Female", TexDir + "/T_LB_Body_Female_Gray.png");
-        var skinM = MakeLit("M_LB_Skin_Male", TexDir + "/T_LB_Body_Male_Gray.png");
-        var hair1 = MakeLit("M_LB_Hair_1", TexDir + "/T_LB_Hair_1_Gray.png");
-        var hair2 = MakeLit("M_LB_Hair_2", TexDir + "/T_LB_Hair_2_Gray.png");
-        var eyes = MakeLit("M_LB_Eyes", TexDir + "/T_Eye_Brown.png", 0.6f);
-        var cloth = MakeLit("M_LB_Cloth", null);
+        var skinF = MakeCharacter("M_LB_Skin_Female", TexDir + "/T_LB_Body_Female_Gray.png");
+        var skinM = MakeCharacter("M_LB_Skin_Male", TexDir + "/T_LB_Body_Male_Gray.png");
+        var hair1 = MakeCharacter("M_LB_Hair_1", TexDir + "/T_LB_Hair_1_Gray.png");
+        var hair2 = MakeCharacter("M_LB_Hair_2", TexDir + "/T_LB_Hair_2_Gray.png");
+        var eyes = MakeCharacter("M_LB_Eyes", TexDir + "/T_Eye_Brown.png", outline: 0f);
+        var cloth = MakeCharacter("M_LB_Cloth", null);
 
         string f = ConfigureModel(FemaleFbx, skinF, hair1, hair2, eyes, cloth);
         string m = ConfigureModel(MaleFbx, skinM, hair1, hair2, eyes, cloth);
@@ -67,6 +67,25 @@ public static class SurvivorAssetSetup
         return Shader.Find("Universal Render Pipeline/Lit")
             ?? AssetDatabase.LoadAssetAtPath<Shader>("Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader")
             ?? Shader.Find("Standard");
+    }
+
+    public const string ToonShaderPath = "Assets/Art/Shaders/LB_Toon.shader";
+
+    // Character materials use the LeftBehind toon shader (falls back to URP Lit if it is missing or fails to compile).
+    public static Material MakeCharacter(string name, string texPath, float outline = 0.004f)
+    {
+        var mat = MakeLit(name, texPath);
+        var toon = Shader.Find("LeftBehind/Toon") ?? AssetDatabase.LoadAssetAtPath<Shader>(ToonShaderPath);
+        if (toon != null && toon.isSupported)
+        {
+            mat.shader = toon;
+            var tex = texPath != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(texPath) : null;
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_OutlineWidth", outline);
+            EditorUtility.SetDirty(mat);
+        }
+        return mat;
     }
 
     public static Material MakeLit(string name, string texPath, float smoothness = 0.15f)
@@ -153,26 +172,30 @@ public static class SurvivorAssetSetup
         AnimationClip idle = PickClip(clips, "idle_loop", "idle");
         AnimationClip walk = PickClip(clips, "walk_loop", "walk");
 
+        AnimationClip run = PickClip(clips, "jog_fwd_loop", "jog") ?? PickClip(clips, "sprint_loop", "run");
+
+        // One 1D blend tree on Speed (PlayerAdapter sends 0 idle / 2 walk / 6 run; NPCs stay at 0).
         AssetDatabase.DeleteAsset(ControllerPath);
         var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
         ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
+        // PlayerAdapter also sets these (Starter Assets names); declare them so it doesn't log missing-parameter warnings.
+        ctrl.AddParameter("MotionSpeed", AnimatorControllerParameterType.Float);
+        ctrl.AddParameter("Grounded", AnimatorControllerParameterType.Bool);
+        ctrl.AddParameter("Jump", AnimatorControllerParameterType.Bool);
+        ctrl.AddParameter("FreeFall", AnimatorControllerParameterType.Bool);
         var sm = ctrl.layers[0].stateMachine;
-        var sIdle = sm.AddState("Idle");
-        sIdle.motion = idle;
-        sm.defaultState = sIdle;
-        if (walk != null)
-        {
-            var sWalk = sm.AddState("Walk");
-            sWalk.motion = walk;
-            var t1 = sIdle.AddTransition(sWalk); t1.hasExitTime = false; t1.duration = 0.15f;
-            t1.AddCondition(AnimatorConditionMode.Greater, 0.1f, "Speed");
-            var t2 = sWalk.AddTransition(sIdle); t2.hasExitTime = false; t2.duration = 0.15f;
-            t2.AddCondition(AnimatorConditionMode.Less, 0.1f, "Speed");
-        }
+        var locomotion = ctrl.CreateBlendTreeInController("Locomotion", out BlendTree tree, 0);
+        tree.blendType = BlendTreeType.Simple1D;
+        tree.blendParameter = "Speed";
+        tree.useAutomaticThresholds = false;
+        if (idle != null) tree.AddChild(idle, 0f);
+        if (walk != null) tree.AddChild(walk, 2f);
+        if (run != null) tree.AddChild(run, 6f);
+        sm.defaultState = locomotion;
         AssetDatabase.SaveAssets();
         report = ual == null
             ? "no UAL (" + UalFbx + " missing, models stay in bind pose)"
-            : $"clips {clips.Count}, idle={(idle != null ? idle.name : "none")}, walk={(walk != null ? walk.name : "none")}";
+            : $"clips {clips.Count}, idle={(idle != null ? idle.name : "none")}, walk={(walk != null ? walk.name : "none")}, run={(run != null ? run.name : "none")}";
         return ctrl;
     }
 }

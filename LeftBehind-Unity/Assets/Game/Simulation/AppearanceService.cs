@@ -35,18 +35,23 @@ namespace LeftBehind.Simulation
             this.hairColorHex = hairColorHex;
         }
 
+        // New-game protagonist: ochre survivor jacket (ART_DIRECTION JacketOchre). Saves keep whatever they stored.
         public static CharacterAppearanceState Default =>
-            new CharacterAppearanceState("default", "short_01", "survivor_casual", "#E0B99A", "#4C6B53");
+            new CharacterAppearanceState("default", "short_01", "survivor_casual", "#E0B99A", "#E4AC46");
     }
 
     public sealed class AppearanceService
     {
         public CharacterAppearanceState Current { get; private set; } = CharacterAppearanceState.Default;
 
+        // Bumped on every accepted change so views know when to re-apply.
+        public int Version { get; private set; }
+
         public bool Apply(CharacterAppearanceState next)
         {
             if (!IsValid(next)) return false;
             Current = next;
+            Version++;
             return true;
         }
 

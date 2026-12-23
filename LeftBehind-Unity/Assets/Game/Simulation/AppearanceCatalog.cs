@@ -135,6 +135,45 @@ namespace LeftBehind.Simulation
             return id != null && Outfits.TryGetValue(id, out var parts) ? parts : Outfits["jacket_pants"];
         }
 
+        // Pure "next option" helpers used by the HUD buttons (player and NPCs).
+        public static CharacterAppearanceState NextOutfit(CharacterAppearanceState s)
+        {
+            int i = Array.IndexOf(OutfitIds, s.outfitId);
+            s.outfitId = OutfitIds[(i + 1 + OutfitIds.Length) % OutfitIds.Length];
+            return s;
+        }
+
+        public static CharacterAppearanceState NextHair(CharacterAppearanceState s)
+        {
+            var hairs = HairFor(s.presetId);
+            string current = ResolveHair(s.presetId, s.hairStyleId);
+            int i = 0;
+            for (; i < hairs.Count; ++i) if (hairs[i] == current) break;
+            s.hairStyleId = hairs[(i + 1) % hairs.Count];
+            return s;
+        }
+
+        public static CharacterAppearanceState NextTopColor(CharacterAppearanceState s)
+        {
+            int i = Array.IndexOf(TopColors, s.accentColorHex);
+            s.accentColorHex = TopColors[(i + 1 + TopColors.Length) % TopColors.Length];
+            return s;
+        }
+
+        public static CharacterAppearanceState NextBody(CharacterAppearanceState s)
+        {
+            s.presetId = ResolveBody(s.presetId) == Male ? Female : Male;
+            s.hairStyleId = ResolveHair(s.presetId, s.hairStyleId);
+            return s;
+        }
+
+        public static bool SameLook(CharacterAppearanceState a, CharacterAppearanceState b)
+        {
+            return a.presetId == b.presetId && a.hairStyleId == b.hairStyleId && a.outfitId == b.outfitId &&
+                   a.skinToneHex == b.skinToneHex && a.accentColorHex == b.accentColorHex &&
+                   a.bottomColorHex == b.bottomColorHex && a.hairColorHex == b.hairColorHex;
+        }
+
         public static bool IsKnownOutfit(string outfitId) => outfitId != null && Outfits.ContainsKey(outfitId);
 
         public static ResolvedAppearance Resolve(CharacterAppearanceState state)

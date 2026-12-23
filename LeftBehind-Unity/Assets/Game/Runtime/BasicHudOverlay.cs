@@ -536,6 +536,17 @@ namespace LeftBehind.Runtime
                 var look = session.NpcAppearances.CycleOutfit("npc_minji", minji.role);
                 session.LastMessage = $"민지 외형 변경: {look.outfitId}";
             }
+            y += 28;
+            // 플레이어 외형 (SaveGameV2.appearance)
+            var me = session.Appearance.Current;
+            if (GUI.Button(new Rect(22, y, 105, 24), "내 옷"))
+                session.LastMessage = session.Appearance.Apply(LeftBehind.Simulation.AppearanceCatalog.NextOutfit(me)) ? "옷을 바꿨습니다." : "외형 변경 실패";
+            if (GUI.Button(new Rect(131, y, 105, 24), "내 머리"))
+                session.LastMessage = session.Appearance.Apply(LeftBehind.Simulation.AppearanceCatalog.NextHair(me)) ? "머리를 바꿨습니다." : "외형 변경 실패";
+            if (GUI.Button(new Rect(240, y, 105, 24), "상의 색"))
+                session.LastMessage = session.Appearance.Apply(LeftBehind.Simulation.AppearanceCatalog.NextTopColor(me)) ? "상의 색을 바꿨습니다." : "외형 변경 실패";
+            if (GUI.Button(new Rect(349, y, 105, 24), "체형"))
+                session.LastMessage = session.Appearance.Apply(LeftBehind.Simulation.AppearanceCatalog.NextBody(me)) ? "체형을 바꿨습니다." : "외형 변경 실패";
 
             y += 32;
             // P12: Barter Economy

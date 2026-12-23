@@ -68,6 +68,20 @@ internal static class AppearanceTests
         Check(!svc.SetOverride("npc_minji", bad), "invalid override rejected");
         Check(!svc.SetOverride(" ", minji), "blank id rejected");
 
+        // HUD cycling helpers (player + NPC) stay inside the catalog and keep hair valid across body switches.
+        var p0 = new CharacterAppearanceState("female", "Hair_Buns", "tee_pants", "#E0B99A", AppearanceCatalog.JacketOchre);
+        var p1 = AppearanceCatalog.NextOutfit(p0);
+        Check(p1.outfitId == "tee_shorts" && AppearanceCatalog.NextOutfit(AppearanceCatalog.NextOutfit(AppearanceCatalog.NextOutfit(p1))).outfitId == "tee_pants", "outfit cycle wraps");
+        Check(AppearanceCatalog.NextHair(p0).hairStyleId == "Hair_SimpleParted", "hair cycle");
+        var switched = AppearanceCatalog.NextBody(new CharacterAppearanceState("female", "Hair_BuzzedFemale", "tee_pants", "#E0B99A", "#E4AC46"));
+        Check(switched.presetId == "male" && switched.hairStyleId == "Hair_SimpleParted", "body switch keeps a valid hair");
+        Check(AppearanceCatalog.NextTopColor(p0).accentColorHex == AppearanceCatalog.LeafOlive, "top colour cycle");
+        Check(AppearanceCatalog.SameLook(p0, p0) && !AppearanceCatalog.SameLook(p0, p1), "same look");
+        var player = new AppearanceService();
+        int pv = player.Version;
+        Check(player.Apply(p1) && player.Version == pv + 1 && !player.Apply(bad) && player.Version == pv + 1, "player version bumps only on accepted change");
+        Check(AppearanceCatalog.Resolve(CharacterAppearanceState.Default).topHex == AppearanceCatalog.JacketOchre, "new game protagonist wears ochre");
+
         // Snapshot validation and atomic restore.
         var snap = svc.Capture();
         Check(snap.Length == 1 && NpcAppearanceService.IsValidSnapshot(snap), "capture");
