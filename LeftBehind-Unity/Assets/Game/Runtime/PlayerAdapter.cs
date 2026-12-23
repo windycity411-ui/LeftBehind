@@ -15,6 +15,11 @@ namespace LeftBehind.Runtime
         public bool rightMouseFreeLook = true;
         public float freeLookReturnSpeed = 6f;
 
+        [Tooltip("Ground speed of the fastest locomotion clip; set from SurvivorModelSet. 0 = legacy fixed 0/2/6 Speed values.")]
+        public float animTopSpeed;
+        private Vector3 _lastAnimPos;
+        private float _groundSpeed;
+
         private float _freeLookYaw;
         private float _freeLookPitch;
         public float FreeLookYaw => _freeLookYaw;
@@ -175,6 +180,18 @@ namespace LeftBehind.Runtime
             if (characterAnimator != null)
             {
                 float targetSpeed = session.Player.IsMoving ? (run ? 6.0f : 2.0f) : 0f;
+                if (animTopSpeed > 0f)
+                {
+                    // Feed the real ground speed (in the avatar's human scale) so the blend tree picks the clip whose
+                    // stride matches, then speed playback up beyond the fastest clip: no foot sliding.
+                    Vector3 d = transform.position - _lastAnimPos; d.y = 0f;
+                    float v = Time.deltaTime > 0f ? Mathf.Min(d.magnitude / Time.deltaTime, 20f) : 0f;
+                    _groundSpeed = Mathf.Lerp(_groundSpeed, session.Player.IsMoving ? v : 0f, 1f - Mathf.Exp(-12f * Time.deltaTime));
+                    float scale = characterAnimator.isHuman ? Mathf.Max(0.3f, characterAnimator.humanScale) : 1f;
+                    targetSpeed = _groundSpeed / scale;
+                    characterAnimator.speed = targetSpeed > animTopSpeed ? Mathf.Min(targetSpeed / animTopSpeed, 2.6f) : 1f;
+                }
+                _lastAnimPos = transform.position;
                 bool grounded = session.Player.IsGrounded;
                 bool jumpingUp = session.Player.IsJumping && session.Player.VerticalVelocity > 0f;
                 bool freeFall = !grounded && session.Player.VerticalVelocity <= 0f;

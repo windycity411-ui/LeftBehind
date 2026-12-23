@@ -72,7 +72,7 @@ namespace LeftBehind.Runtime
                     while (root.parent != null && root.parent != transform) root = root.parent;
                     _protagonist = root.gameObject;
                     foreach (var c in _protagonist.GetComponentsInChildren<Collider>()) Destroy(c);
-                    if (adapter != null) { adapter.characterAnimator = anim; adapter.EnsureVisualFallback(); }
+                    if (adapter != null) { adapter.characterAnimator = anim; adapter.animTopSpeed = models.locomotionTopSpeed; adapter.EnsureVisualFallback(); }
                     _appliedVersion = session.Appearance.Version;
                     return;
                 }
@@ -84,6 +84,7 @@ namespace LeftBehind.Runtime
             if (adapter != null)
             {
                 adapter.characterAnimator = _view.GetComponentInChildren<Animator>();
+                adapter.animTopSpeed = models.locomotionTopSpeed;
                 adapter.EnsureVisualFallback();
             }
             _appliedVersion = session.Appearance.Version;

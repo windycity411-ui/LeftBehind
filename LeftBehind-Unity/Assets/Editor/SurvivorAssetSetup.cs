@@ -52,6 +52,7 @@ public static class SurvivorAssetSetup
         set.animator = controller;
         EditorUtility.SetDirty(set);
         AssetDatabase.SaveAssets();
+        anim += "; " + LocomotionBlendSetup.Apply();
         return $"female={f} male={m} animator={anim} set={(set.femaleModel != null && set.maleModel != null ? "ok" : "MISSING MODELS")}";
     }
 

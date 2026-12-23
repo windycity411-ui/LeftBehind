@@ -11,6 +11,8 @@ namespace LeftBehind.Runtime
         public GameObject femaleModel;
         public GameObject maleModel;
         public RuntimeAnimatorController animator;
+        [Tooltip("Ground speed of the fastest locomotion clip (humanoid units). Written by LeftBehind/Characters/Update Locomotion.")]
+        public float locomotionTopSpeed;
         [Tooltip("Dedicated protagonist model (1-B heroine). When set, the player uses it instead of a modular survivor.")]
         public GameObject protagonistModel;
 
