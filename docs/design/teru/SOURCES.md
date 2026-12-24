@@ -1,0 +1,9 @@
+# 이미지 출처
+
+| 파일 | 만든 사람 | 방법 | 비고 |
+|---|---|---|---|
+| `samples/teru_room_jamie.png` | 제이미 | **제이미 확인 필요** | 소장님이 전달해 주신 원본 |
+| `samples/layers/*.png` | 클로이 | 제이미 원본을 오려내고 가려진 배경을 메움 (OpenCV) | 시험용 |
+| `samples/expressions.png`, `samples/ch*.png`, `samples/ch*.gif` | 클로이 | 제이미 원본 레이어 + 코드로 그린 표정·리본·소품 (HTML Canvas) | 시험용. 생성형 이미지 도구는 사용하지 않음 |
+
+새 그림을 올릴 때 한 줄씩 추가함.
