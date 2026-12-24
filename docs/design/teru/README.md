@@ -1,6 +1,6 @@
 # 테루 이미지 작업 안내
 
-페이지를 넘기는 손그림 이야기 게임의 이미지 작업용 문서임. 이 문서와 `samples/`만 보고 작업을 시작할 수 있게 정리함. 전체 컨셉은 [#54](https://github.com/windycity411-ui/LeftBehind/issues/54)에 있음.
+페이지를 넘기는 손그림 이야기 게임의 이미지 작업용 문서임. 이 문서와 `samples/`만 보고 작업을 시작할 수 있게 정리함. 전체 컨셉은 [#54](https://github.com/windycity411-ui/LeftBehind/issues/54)에 있음. 효과음은 [SOUND.md](SOUND.md)를 봄.
 
 ## 1. 한눈에 보기
 
