@@ -87,11 +87,17 @@ sfx_blanket_pull: A light cotton blanket pulled up slowly and tucked in gently, 
 sfx_pencil_teru: A small child writing slowly with a short pencil, clumsy uneven strokes with little pauses, close.
 ```
 
-## 5. 규격
+## 5. 도구
+
+- 지피티의 **소리 생성 기능**(OpenAI 2026-12-24 발표)을 사용함. 효과음, 배경 소리, 연주곡을 만들 수 있음
+- 유료 요금제(Go 이상)의 웹·데스크톱에서 순차 제공 중임. 챗GPT에서는 **워크(Work)에서 높은 추론 수준**으로, 코덱스에서는 바로 요청함. 인스턴트에서는 되지 않음
+- 최대 길이, 저장 형식, 사용량 차감 기준은 발표 자료에서 확인하지 못함. 첫 소리를 만든 뒤 #56에 알려 주기 바람
+
+## 6. 규격
 
 - WAV, 44.1kHz 이상. 짧은 소리는 모노, 배경 소리(`amb_`)는 스테레오. WAV가 안 되면 가장 좋은 음질로 저장함
 - 소리마다 **후보 2개**를 만들고 파일 이름 끝에 `_a`, `_b`를 붙임
 - 앞뒤 무음, 길이, 반복 이음매, 음량은 클로이가 맞춤. 길이가 표와 달라도 그대로 올리면 됨
 - 위치: `docs/design/teru/audio/`, 작업 브랜치에서 PR
-- 사용한 도구와 이용 조건을 `SOURCES.md`에 기록함. 외부 서비스를 연결해야 하거나 **추가 비용이 들면 먼저 소장님께 확인함**
+- 사용한 도구와 이용 조건을 `SOURCES.md`에 기록함. 요금제 외에 **추가 비용이 들면 먼저 소장님께 확인함**
 - 기존 음원이나 다른 게임·영화의 소리를 흉내 내지 않음
